@@ -28,14 +28,14 @@ async function analyzeYouTubeDeck(d){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
  try{
   const form=new FormData();form.set('url',videoUrl);form.set('source','cli');
-  const response=await fetch(SONGFINDER_PROXY_BASE+'/api/music/recognize',{method:'POST',headers:{'X-SongFinder-Client':'cli','accept':'application/json'},body:form,signal:controller.signal});
+  const response=await fetch(SONGFINDER_PROXY_BASE+'/api/music/recognize',{method:'POST',headers:{'accept':'application/json'},body:form,signal:controller.signal});
   const envelope=await response.json();
   if(!response.ok||envelope.code!==0)throw new Error(envelope.message||('Recognition failed (HTTP '+response.status+')'));
   const match=envelope.data||{};
   if(!match.matched||!match.title){analysisState[d]='failed';status.textContent='TRACK NOT RECOGNIZED · TRY AGAIN LATER';return;}
   status.textContent='FOUND: '+match.title+' — '+(match.artist||'Unknown artist')+' · LOOKING UP ANALYSIS';
   const query=encodeURIComponent((match.title||'')+' '+(match.artist||''));
-  const searchResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/search?q='+query,{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const searchResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/search?q='+query,{headers:{'accept':'application/json'}});
   const searchEnvelope=await searchResponse.json();
   if(!searchResponse.ok||searchEnvelope.code!==0)throw new Error(searchEnvelope.message||'Track catalogue lookup failed');
   const candidates=searchEnvelope.data||[];
