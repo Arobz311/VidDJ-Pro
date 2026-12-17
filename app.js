@@ -16,7 +16,7 @@ function applyPitch(d){baseRate[d]=nearestRate(d,1+pitch[d]/100);if(!bendActive[
 function bend(d,direction){if(!players[d])return;const rates=supportedRates(d).slice().sort((a,b)=>a-b);let index=rates.findIndex(r=>Math.abs(r-baseRate[d])<0.001);if(index<0)index=rates.indexOf(nearestRate(d,baseRate[d]));const next=Math.max(0,Math.min(rates.length-1,index+direction));setRate(d,rates[next]);}
 function endBend(d){bendActive[d]=false;setRate(d,baseRate[d]);}
 function setupBend(d,direction){const btn=document.getElementById((direction<0?'bendDown':'bendUp')+d);const start=()=>{if(bendActive[d])return;bendActive[d]=true;bend(d,direction);};const end=()=>{if(bendActive[d])endBend(d);};btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId);}catch(err){}start();});['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev=>btn.addEventListener(ev,end));btn.addEventListener('contextmenu',e=>e.preventDefault());}
-const SONGFINDER_PROXY_BASE='https://REPLACE-WITH-YOUR-WORKER.workers.dev';
+const SONGFINDER_PROXY_BASE='https://green-mountain-f085viddj-songfinder.robzdaholicz.workers.dev';
 async function analyzeYouTubeDeck(d){
  const input=document.getElementById('url'+d).value.trim();
  const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
