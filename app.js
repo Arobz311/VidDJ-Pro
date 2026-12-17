@@ -39,6 +39,10 @@ function toCamelot(key,scale){
  return (String(scale).toLowerCase().includes('minor')?camelotMinor:camelotMajor)[index];
 }
 async function captureTabAudioAndAnalyze(d){
+ const activeState=players[d]?.getPlayerState?.();
+ if(!players[d]||activeState!==YT.PlayerState.PLAYING){document.getElementById('analysisStatus'+d).textContent='PRESS PLAY ON THIS DECK BEFORE LOCAL AUDIO ANALYSIS';return;}
+ const other=d==='A'?'B':'A';
+ if(players[other]&&players[other].getPlayerState?.()===YT.PlayerState.PLAYING){document.getElementById('analysisStatus'+d).textContent='PAUSE DECK '+other+' TO ANALYZE ONE TRACK AT A TIME';return;}
  const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
  if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='TAB AUDIO CAPTURE REQUIRES CHROME / EDGE';return;}
  if(!window.MediaRecorder){status.textContent='THIS BROWSER DOES NOT SUPPORT AUDIO RECORDING';return;}
