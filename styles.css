@@ -2,3 +2,6 @@
 .channel-sync{width:100%;min-height:26px;margin:0 0 8px;background:#293344;color:#ff9a3d;border:1px solid #6a4b30;font-size:8px;letter-spacing:1px}.channel-sync:active{background:var(--orange);color:#17100a}
 
 @media (orientation:landscape) and (min-width:700px){main,.topbar,footer{width:min(100%,480px)}.decks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v17: enforce two deck columns on narrow portrait screens */
+.decks{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:start!important}.decks>.deck{min-width:0!important;width:100%!important}.decks .video-row{grid-template-columns:minmax(0,1fr) 30px!important}.decks .track-title{font-size:7px}
