@@ -1,0 +1,10 @@
+{
+  "name": "VidDJ Pro",
+  "short_name": "VidDJ Pro",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080a0f",
+  "theme_color": "#080a0f",
+  "orientation": "landscape",
+  "description": "VidDJ Pro browser DJ console prototype"
+}
