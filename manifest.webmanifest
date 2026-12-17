@@ -5,6 +5,5 @@
   "display": "standalone",
   "background_color": "#080a0f",
   "theme_color": "#080a0f",
-  "orientation": "landscape",
   "description": "VidDJ Pro browser DJ console prototype"
 }
