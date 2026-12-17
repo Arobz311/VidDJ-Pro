@@ -58,6 +58,7 @@ async function runBeatMatch(){
   const desired=available.reduce((best,r)=>Math.abs(r-ratio)<Math.abs(best-ratio)?r:best,available[0]);
   players.B.setPlaybackRate(desired);
   matchData.ratio=desired;
+  const inverse=1/ratio;matchData.inverseRatio=available.reduce((best,r)=>Math.abs(r-inverse)<Math.abs(best-inverse)?r:best,available[0]);
   setAutoStatus('BEAT ANALYSIS READY · DECK A '+a.toFixed(1)+' BPM / DECK B '+b.toFixed(1)+' BPM · RATE '+desired+'×');
  }catch(error){setAutoStatus(error.message||'BEAT ANALYSIS FAILED');}
  finally{if(stream)stream.getTracks().forEach(t=>t.stop());matchBusy=false;if(button)button.disabled=false;}
@@ -97,7 +98,7 @@ function setAutoStatus(message){const el=document.getElementById('autoMixStatus'
 function startTargetDeck(source,target){
  if(!players[target]){setAutoStatus('LOAD DECK '+target+' TO COMPLETE THE CROSSFADE');return;}
  try{
-  if(matchData.A&&matchData.B&&target==='B'){try{players.B.setPlaybackRate(matchData.ratio||1);}catch(e){}}\n  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
+  if(matchData.A&&matchData.B){try{const rate=target==='B'?(matchData.ratio||1):(matchData.inverseRatio||1);players[target].setPlaybackRate(rate);}catch(e){}}\n  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
   setAutoStatus('SMART CROSSFADE ACTIVE · '+source+' → '+target);
  }catch(e){setAutoStatus('SMART CROSSFADE READY · CHECK DECK '+target);}
 }
