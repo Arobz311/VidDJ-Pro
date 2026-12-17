@@ -4,8 +4,41 @@ const pitch={A:0,B:0},baseRate={A:1,B:1},bendActive={A:false,B:false};
 function videoId(input){const s=input.trim();if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;try{const u=new URL(s);if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];if(u.hostname.endsWith('youtube.com')){if(u.pathname==='/watch')return u.searchParams.get('v');const m=u.pathname.match(/^\/(embed|shorts|live)\/([A-Za-z0-9_-]{11})/);if(m)return m[2];}}catch(e){}return null;}
 function effectiveVolume(d){const x=d==='A'?(100-crossfader)/100:crossfader/100;return Math.round(channel[d]*x*master/100);}
 function applyMix(){['A','B'].forEach(d=>{if(players[d])try{players[d].setVolume(effectiveVolume(d));}catch(e){}const v=effectiveVolume(d);document.getElementById('volValue'+d).textContent=channel[d]+'%';document.getElementById('meter'+d).style.width=v+'%';});document.getElementById('crossValue').textContent=crossfader===50?'CENTER':crossfader<50?'A '+(100-crossfader)+'%':'B '+crossfader+'%';document.getElementById('masterValue').textContent=master+'%';}
-function drawWave(d){const host=document.querySelector('#wave'+d+' .wave-content');if(!host)return;host.innerHTML='';let seed=d.charCodeAt(0)*37;const bpm=Number(document.getElementById('bpm'+d).value)||120;const beatWidth=80*60/bpm;const barsPerBeat=8;for(let beat=0;beat<32;beat++){const marker=document.createElement('i');marker.className='beat-marker'+(beat%4===0?' downbeat':'');marker.style.left=(beat*beatWidth)+'px';host.appendChild(marker);for(let n=0;n<barsPerBeat;n++){seed=(seed*9301+49297)%233280;const bar=document.createElement('i');bar.className='wave-bar';const amplitude=5+Math.round((seed/233280)*26);bar.style.height=amplitude+'px';bar.style.left=(beat*beatWidth+(n+0.5)*beatWidth/barsPerBeat)+'px';host.appendChild(bar);}}host.style.width=(32*beatWidth)+'px';host.dataset.loopWidth=String(32*beatWidth);host.dataset.beatWidth=String(beatWidth);updateWave(d);}
-function updateWave(d){const p=players[d];const host=document.querySelector('#wave'+d+' .wave-content');const panel=document.getElementById('wave'+d);const bpm=Number(document.getElementById('bpm'+d).value);const state=document.getElementById('beatState'+d);if(!host||!panel)return;if(!bpm||bpm<40||bpm>240){state.textContent='ENTER BPM';host.style.transform='translateX(0px)';return;}if(!host.dataset.loopWidth)drawWave(d);const beatWidth=80*60/bpm;const loopWidth=beatWidth*32;let current=0;try{current=p?p.getCurrentTime():0;}catch(e){}const offset=(current*80)%loopWidth;host.style.transform='translateX('+(-offset)+'px)';state.textContent=p&&p.getPlayerState?.()===YT.PlayerState.PLAYING?'PLAYING · '+bpm.toFixed(1)+' BPM':bpm.toFixed(1)+' BPM · STANDBY';}
+function drawWave(d){
+ const host=document.querySelector('#wave'+d+' .wave-content');
+ if(!host)return;
+ host.innerHTML='';
+ let seed=d.charCodeAt(0)*7919;
+ const count=240;
+ for(let i=0;i<count;i++){
+  seed=(seed*9301+49297)%233280;
+  const noise=seed/233280;
+  const section=Math.sin((i/count)*Math.PI*5-0.8)*0.22+0.58;
+  const phrase=(i%48<4?0.48:1);
+  const swell=0.72+0.28*Math.sin((i/count)*Math.PI*2);
+  const amplitude=Math.max(4,Math.round((5+noise*35)*section*phrase*swell));
+  const bar=document.createElement('i');
+  bar.className='wave-bar';
+  bar.style.left=(i/(count-1)*100)+'%';
+  bar.style.height=amplitude+'px';
+  host.appendChild(bar);
+ }
+ host.dataset.generated='true';
+ updateWave(d);
+}
+function updateWave(d){
+ const p=players[d];
+ const host=document.querySelector('#wave'+d+' .wave-content');
+ const panel=document.getElementById('wave'+d);
+ const state=document.getElementById('beatState'+d);
+ if(!host||!panel)return;
+ if(!host.dataset.generated)drawWave(d);
+ let current=0,duration=0;
+ try{current=p?p.getCurrentTime():0;duration=p?p.getDuration():0;}catch(e){}
+ const progress=duration>0?Math.max(0,Math.min(100,current/duration*100)):0;
+ panel.style.setProperty('--playhead',progress+'%');
+ state.textContent=duration>0?formatTime(current)+' / '+formatTime(duration):(p?'WAITING FOR DURATION':'FULL TRACK · SIMULATED');
+}
 function formatTime(seconds){if(!Number.isFinite(seconds)||seconds<0)return '--:--';const s=Math.floor(seconds);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
 function updateTime(d){const p=players[d];if(!p)return;try{const duration=p.getDuration(),current=p.getCurrentTime();document.getElementById('elapsed'+d).textContent=formatTime(current);document.getElementById('remaining'+d).textContent=duration>0?'-'+formatTime(Math.max(0,duration-current)):'--:--';}catch(e){}}
 function setLoaded(d,ok){document.getElementById('empty'+d).classList.toggle('hidden',ok);['play','pause','stop'].forEach(x=>document.getElementById(x+d).disabled=!ok);states[d].textContent=ok?'READY':'EMPTY';if(ok)drawWave(d);applyMix();}
