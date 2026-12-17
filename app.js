@@ -16,31 +16,33 @@ function applyPitch(d){baseRate[d]=nearestRate(d,1+pitch[d]/100);if(!bendActive[
 function bend(d,direction){if(!players[d])return;const rates=supportedRates(d).slice().sort((a,b)=>a-b);let index=rates.findIndex(r=>Math.abs(r-baseRate[d])<0.001);if(index<0)index=rates.indexOf(nearestRate(d,baseRate[d]));const next=Math.max(0,Math.min(rates.length-1,index+direction));setRate(d,rates[next]);}
 function endBend(d){bendActive[d]=false;setRate(d,baseRate[d]);}
 function setupBend(d,direction){const btn=document.getElementById((direction<0?'bendDown':'bendUp')+d);const start=()=>{if(bendActive[d])return;bendActive[d]=true;bend(d,direction);};const end=()=>{if(bendActive[d])endBend(d);};btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId);}catch(err){}start();});['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev=>btn.addEventListener(ev,end));btn.addEventListener('contextmenu',e=>e.preventDefault());}
+const SONGFINDER_PROXY_BASE='https://REPLACE-WITH-YOUR-WORKER.workers.dev';
 async function analyzeYouTubeDeck(d){
  const input=document.getElementById('url'+d).value.trim();
  const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
  const id=videoId(input);
  if(!id){status.textContent='PASTE A VALID YOUTUBE URL FIRST';return;}
  const videoUrl='https://www.youtube.com/watch?v='+id;
+ if(SONGFINDER_PROXY_BASE.includes('REPLACE-WITH-YOUR-WORKER')){status.textContent='CLOUDFLARE WORKER URL NOT CONFIGURED';return;}
  button.disabled=true;analysisState[d]='analyzing';status.textContent='IDENTIFYING TRACK · PLEASE WAIT';result.hidden=true;result.innerHTML='';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
  try{
   const form=new FormData();form.set('url',videoUrl);form.set('source','cli');
-  const response=await fetch('https://songfinder.dev/api/music/recognize',{method:'POST',headers:{'X-SongFinder-Client':'cli','accept':'application/json'},body:form,signal:controller.signal});
+  const response=await fetch(SONGFINDER_PROXY_BASE+'/api/music/recognize',{method:'POST',headers:{'X-SongFinder-Client':'cli','accept':'application/json'},body:form,signal:controller.signal});
   const envelope=await response.json();
   if(!response.ok||envelope.code!==0)throw new Error(envelope.message||('Recognition failed (HTTP '+response.status+')'));
   const match=envelope.data||{};
   if(!match.matched||!match.title){analysisState[d]='failed';status.textContent='TRACK NOT RECOGNIZED · TRY AGAIN LATER';return;}
   status.textContent='FOUND: '+match.title+' — '+(match.artist||'Unknown artist')+' · LOOKING UP ANALYSIS';
   const query=encodeURIComponent((match.title||'')+' '+(match.artist||''));
-  const searchResponse=await fetch('https://songfinder.dev/api/track/search?q='+query,{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const searchResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/search?q='+query,{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
   const searchEnvelope=await searchResponse.json();
   if(!searchResponse.ok||searchEnvelope.code!==0)throw new Error(searchEnvelope.message||'Track catalogue lookup failed');
   const candidates=searchEnvelope.data||[];
   const normalized=String(match.title).toLowerCase();
   const track=candidates.find(t=>String(t.title||'').toLowerCase()===normalized)||candidates[0];
   if(!track?.isrc){analysisState[d]='failed';status.textContent='TRACK IDENTIFIED, BUT NO CATALOGUE MATCH FOR BPM/KEY';return;}
-  const detailResponse=await fetch('https://songfinder.dev/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const detailResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
   const detailEnvelope=await detailResponse.json();
   if(!detailResponse.ok||detailEnvelope.code!==0)throw new Error(detailEnvelope.message||'Track analysis unavailable');
   const detail=detailEnvelope.data||{},features=detail.features||{},key=features.key||{};
@@ -61,6 +63,7 @@ async function analyzeYouTubeDeck(d){
 function autoMatchDeck(source,target){
  const sourceBpm=Number(document.getElementById('bpm'+source).value),targetBpm=Number(document.getElementById('bpm'+target).value);
  if(!players[source]||!players[target]){setAutoStatus('LOAD BOTH DECKS FIRST');return false;}
+ if(analysisState[source]!=='ready'||analysisState[target]!=='ready'){setAutoStatus('SMART FADER LOCKED · WAIT FOR VERIFIED BPM ANALYSIS ON BOTH DECKS');return false;}
  if(!sourceBpm||!targetBpm){setAutoStatus('WAITING FOR BPM ANALYSIS ON BOTH DECKS');return false;}
  try{
   const sourceRate=players[source].getPlaybackRate?.()||1;
