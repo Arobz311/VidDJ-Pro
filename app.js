@@ -114,7 +114,7 @@ function startTargetDeck(source,target){
    const sourceNow=players[source].getCurrentTime(),sourcePeriod=sourceData.beatPeriod;
    const targetPeriod=targetData.beatPeriod;
    const nextSourceBeat=sourceData.mediaPhase+(Math.floor((sourceNow-sourceData.mediaPhase)/sourcePeriod)+1)*sourcePeriod;
-   const delay=Math.max(0,(nextSourceBeat-sourceNow)*1000);
+   const sourceRate=source==='B'?(matchData.ratio||1):1;const delay=Math.max(0,((nextSourceBeat-sourceNow)/sourceRate)*1000);
    const targetNow=players[target].getCurrentTime();
    const targetBeat=targetData.mediaPhase+Math.max(0,Math.ceil((targetNow-targetData.mediaPhase)/targetPeriod))*targetPeriod;
    players[target].seekTo(targetBeat,true);
