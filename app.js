@@ -1,42 +1,51 @@
 const players={A:null,B:null};
 let matchData={A:null,B:null},captureContext=null,matchBusy=false;
 function estimateBeat(samples,sampleRate){
- const step=0.05,env=[];
- for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(sampleRate*step))){
-  let sum=0,n=0;for(let j=i;j<Math.min(samples.length,i+Math.floor(sampleRate*step));j++){sum+=samples[j]*samples[j];n++;}
+ const step=0.02,windowSize=Math.max(1,Math.floor(sampleRate*step)),env=[];
+ for(let i=0;i<samples.length;i+=windowSize){
+  let sum=0,n=0;for(let j=i;j<Math.min(samples.length,i+windowSize);j++){sum+=samples[j]*samples[j];n++;}
   env.push(Math.sqrt(sum/Math.max(1,n)));
  }
+ if(env.length<100)throw new Error('Audio terlalu pendek untuk analisis.');
  const mean=env.reduce((a,b)=>a+b,0)/env.length;
- const flux=env.map((v,i)=>Math.max(0,v-(env[i-1]||v)-mean*0.015));
+ const onset=env.map((v,i)=>Math.max(0,v-(env[i-1]||v)-mean*0.08));
  let best={score:-Infinity,lag:0};
  const minLag=Math.floor(60/180/step),maxLag=Math.ceil(60/65/step);
  for(let lag=minLag;lag<=maxLag;lag++){
-  let score=0;for(let i=lag;i<flux.length;i++)score+=flux[i]*flux[i-lag];
+  let score=0;for(let i=lag;i<onset.length;i++)score+=onset[i]*onset[i-lag];
   if(score>best.score)best={score,lag};
  }
- let bpm=60/(best.lag*step);
- if(bpm<70)bpm*=2;if(bpm>160)bpm/=2;
- const peaks=[];for(let i=1;i<flux.length-1;i++)if(flux[i]>flux[i-1]&&flux[i]>=flux[i+1]&&flux[i]>mean*0.025)peaks.push(i*step);
- let phase=peaks.length?peaks[0]:0;
- return {bpm,phase};
+ if(!best.lag||best.score<=0)throw new Error('Beat tidak terdeteksi. Coba lagu dengan kick yang lebih jelas.');
+ let bpm=60/(best.lag*step);if(bpm<70)bpm*=2;if(bpm>160)bpm/=2;
+ const peaks=[];
+ for(let i=1;i<onset.length-1;i++)if(onset[i]>onset[i-1]&&onset[i]>=onset[i+1]&&onset[i]>mean*0.08)peaks.push({t:i*step,v:onset[i]});
+ const firstWindow=peaks.filter(p=>p.t<2.5).sort((a,b)=>b.v-a.v);
+ const phase=(firstWindow[0]||peaks[0]||{t:0}).t;
+ return {bpm,phase,beatPeriod:60/bpm};
 }
 async function captureDeck(d,stream){
  const p=players[d];if(!p)throw new Error('Deck '+d+' belum dimuat.');
- try{p.pauseVideo();}catch(e){}
+ const other=d==='A'?'B':'A';if(players[other])players[other].pauseVideo();
+ p.pauseVideo();p.playVideo();
+ const waitStart=performance.now();
+ while(p.getPlayerState()!==YT.PlayerState.PLAYING&&performance.now()-waitStart<5000)await new Promise(r=>setTimeout(r,100));
+ if(p.getPlayerState()!==YT.PlayerState.PLAYING)throw new Error('Deck '+d+' gagal mulai diputar untuk analisis.');
+ const startMedia=p.getCurrentTime();
+ const mime=['audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ if(!window.MediaRecorder||!mime)throw new Error('Browser tidak mendukung perekaman audio tab untuk analisis.');
+ const recorder=new MediaRecorder(stream,{mimeType:mime}),chunks=[];
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+ const stopped=new Promise(resolve=>{recorder.onstop=resolve;});
+ recorder.start(250);
+ await new Promise(r=>setTimeout(r,12000));
+ recorder.stop();await stopped;p.pauseVideo();
+ const blob=new Blob(chunks,{type:mime}),bytes=await blob.arrayBuffer();
  const audioContext=new (window.AudioContext||window.webkitAudioContext)();
- await audioContext.resume();
- const source=audioContext.createMediaStreamSource(stream),analyser=audioContext.createAnalyser();
- analyser.fftSize=2048;source.connect(analyser);
- const buffer=new Float32Array(analyser.fftSize),samples=[];
- const startTime=performance.now(),startMedia=p.getCurrentTime();
- p.playVideo();
- await new Promise(resolve=>{
-  const collect=()=>{analyser.getFloatTimeDomainData(buffer);for(let i=0;i<buffer.length;i+=4)samples.push(buffer[i]);if(performance.now()-startTime<14000)requestAnimationFrame(collect);else resolve();};
-  requestAnimationFrame(collect);
- });
- p.pauseVideo();source.disconnect();await audioContext.close();
- const result=estimateBeat(samples,audioContext.sampleRate/4);
+ const decoded=await audioContext.decodeAudioData(bytes);
+ const channel=decoded.getChannelData(0);
+ const result=estimateBeat(channel,decoded.sampleRate);
  result.mediaPhase=startMedia+result.phase;
+ await audioContext.close();
  return result;
 }
 async function runBeatMatch(){
@@ -98,10 +107,24 @@ function setAutoStatus(message){const el=document.getElementById('autoMixStatus'
 function startTargetDeck(source,target){
  if(!players[target]){setAutoStatus('LOAD DECK '+target+' TO COMPLETE THE CROSSFADE');return;}
  try{
-  if(matchData.A&&matchData.B){try{const rate=target==='B'?(matchData.ratio||1):(matchData.inverseRatio||1);players[target].setPlaybackRate(rate);}catch(e){}}
-  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
-  setAutoStatus('SMART CROSSFADE ACTIVE · '+source+' → '+target);
- }catch(e){setAutoStatus('SMART CROSSFADE READY · CHECK DECK '+target);}
+  if(matchData.A&&matchData.B){
+   const rate=target==='B'?(matchData.ratio||1):(matchData.inverseRatio||1);
+   players[target].setPlaybackRate(rate);
+   const sourceData=matchData[source],targetData=matchData[target];
+   const sourceNow=players[source].getCurrentTime(),sourcePeriod=sourceData.beatPeriod;
+   const targetPeriod=targetData.beatPeriod;
+   const nextSourceBeat=sourceData.mediaPhase+(Math.floor((sourceNow-sourceData.mediaPhase)/sourcePeriod)+1)*sourcePeriod;
+   const delay=Math.max(0,(nextSourceBeat-sourceNow)*1000);
+   const targetNow=players[target].getCurrentTime();
+   const targetBeat=targetData.mediaPhase+Math.max(0,Math.ceil((targetNow-targetData.mediaPhase)/targetPeriod))*targetPeriod;
+   players[target].seekTo(targetBeat,true);
+   setAutoStatus('BEAT SYNC · ALIGNING '+source+' → '+target);
+   setTimeout(()=>{try{players[target].playVideo();setAutoStatus('BEAT SYNC ACTIVE · '+source+' → '+target);}catch(e){}},Math.min(delay,2000));
+  }else{
+   players[target].playVideo();
+   setAutoStatus('SMART CROSSFADE ACTIVE · RUN ANALYZE & BEATMATCH FIRST');
+  }
+ }catch(e){players[target].playVideo();setAutoStatus('CROSSFADE ACTIVE · BEAT SYNC UNAVAILABLE');}
 }
 function prepareCrossfade(nextValue){
  const direction=nextValue>lastCrossfader?1:nextValue<lastCrossfader?-1:0;
