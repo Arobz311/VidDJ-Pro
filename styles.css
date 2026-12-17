@@ -22,3 +22,12 @@ main{padding:clamp(8px,1.5vw,18px);gap:clamp(8px,1.2vw,14px)}
 .auto-mix-status{margin-top:10px;padding:9px 10px;border:1px solid #6a4b30;border-radius:7px;background:#17130f;color:#ffad62;font-size:8px;font-weight:850;letter-spacing:.8px;text-align:center}
 
 .auto-mix-status{margin-top:10px;padding:9px 10px;border:1px solid #6a4b30;border-radius:7px;background:#17130f;color:#ffad62;font-size:8px;font-weight:850;letter-spacing:.8px;text-align:center}
+
+
+/* Crossfader track: custom rendering for WebKit and Firefox */
+.cross-slider{appearance:none!important;-webkit-appearance:none!important;background:transparent!important;accent-color:transparent!important;cursor:pointer;}
+.cross-slider::-webkit-slider-runnable-track{height:8px;border-radius:20px;background:linear-gradient(to right,#293344 0%,#293344 var(--active-start,50%),var(--orange) var(--active-start,50%),var(--orange) var(--active-end,50%),#293344 var(--active-end,50%),#293344 100%);border:1px solid #69717e;}
+.cross-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-8px;border:0;border-radius:50%;background:var(--orange);box-shadow:0 1px 4px #0008;}
+.cross-slider::-moz-range-track{height:8px;border-radius:20px;background:linear-gradient(to right,#293344 0%,#293344 var(--active-start,50%),var(--orange) var(--active-start,50%),var(--orange) var(--active-end,50%),#293344 var(--active-end,50%),#293344 100%);border:1px solid #69717e;}
+.cross-slider::-moz-range-progress{height:8px;background:transparent;}
+.cross-slider::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--orange);box-shadow:0 1px 4px #0008;}
