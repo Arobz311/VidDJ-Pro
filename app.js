@@ -1,7 +1,7 @@
 const players={A:null,B:null},states={A:document.getElementById('stateA'),B:document.getElementById('stateB')};
 const channel={A:100,B:100};let crossfader=50,master=80;
 const pitch={A:0,B:0},baseRate={A:1,B:1},bendActive={A:false,B:false};
-let crossfadePrepared=false,lastCrossfader=50;const analysisState={A:'idle',B:'idle'};
+let crossfadePrepared=false,lastCrossfader=50;const analysisState={A:'idle',B:'idle'},beatGrid={A:null,B:null};
 function videoId(input){const s=input.trim();if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;try{const u=new URL(s);if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];if(u.hostname.endsWith('youtube.com')){if(u.pathname==='/watch')return u.searchParams.get('v');const m=u.pathname.match(/^\/(embed|shorts|live)\/([A-Za-z0-9_-]{11})/);if(m)return m[2];}}catch(e){}return null;}
 function effectiveVolume(d){const x=d==='A'?(100-crossfader)/100:crossfader/100;return Math.round(channel[d]*x*master/100);}
 function applyMix(){['A','B'].forEach(d=>{if(players[d])try{players[d].setVolume(effectiveVolume(d));}catch(e){}const v=effectiveVolume(d);document.getElementById('volValue'+d).textContent=channel[d]+'%';document.getElementById('meter'+d).style.width=v+'%';});document.getElementById('crossValue').textContent=crossfader===50?'CENTER':crossfader<50?'A '+(100-crossfader)+'%':'B '+crossfader+'%';document.getElementById('masterValue').textContent=master+'%';}
@@ -59,6 +59,7 @@ async function captureTabAudioAndAnalyze(d){
   const chunks=[];
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
   const recordingDone=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error('AUDIO CAPTURE FAILED'));});
+  const captureStartVideoTime=players[d].getCurrentTime();
   recorder.start(500);
   for(let seconds=20;seconds>0;seconds--){
    status.textContent='CAPTURING TAB AUDIO · '+seconds+'s REMAINING';
@@ -87,6 +88,7 @@ async function captureTabAudioAndAnalyze(d){
   const camelot=toCamelot(keyName,scale);
   const ticks=essentia.vectorToArray(rhythm.ticks);
   const beatOffset=ticks.length?Number(ticks[0]):null;
+  beatGrid[d]={bpm,firstBeatTime:beatOffset==null?captureStartVideoTime:captureStartVideoTime+beatOffset,ticks:Array.from(ticks)};
   if(!bpm&&!keyName)throw new Error('AUDIO ANALYSIS DID NOT FIND RELIABLE BPM / KEY · TRY A LOUDER 20s SECTION');
   const values=[['BPM',bpm?bpm.toFixed(1):'—'],['KEY',keyName?(keyName+' '+scale):'—'],['CAMELOT',camelot],['FIRST BEAT',beatOffset==null?'—':beatOffset.toFixed(3)+'s']];
   result.innerHTML=values.map(([label,value])=>'<div class="analysis-metric"><small>'+label+'</small><b>'+value+'</b></div>').join('');
@@ -121,11 +123,12 @@ function autoMatchDeck(source,target){
   setRate(target,chosenRate);
   const effectiveSourceBpm=sourceBpm*sourceRate,effectiveTargetBpm=targetBpm*chosenRate;
   const sourceTime=players[source].getCurrentTime(),targetTime=players[target].getCurrentTime();
-  const sourcePhase=((sourceTime*effectiveSourceBpm/60)%1+1)%1,targetPhase=((targetTime*effectiveTargetBpm/60)%1+1)%1;
+  const sourceOrigin=beatGrid[source]?.firstBeatTime??0,targetOrigin=beatGrid[target]?.firstBeatTime??0;
+  const sourcePhase=(((sourceTime-sourceOrigin)*effectiveSourceBpm/60)%1+1)%1,targetPhase=(((targetTime-targetOrigin)*effectiveTargetBpm/60)%1+1)%1;
   let phaseDelta=sourcePhase-targetPhase;if(phaseDelta>0.5)phaseDelta-=1;if(phaseDelta< -0.5)phaseDelta+=1;
   const correctedTime=Math.max(0,targetTime+phaseDelta*60/effectiveTargetBpm);
   players[target].seekTo(correctedTime,true);players[target].playVideo();
-  setAutoStatus('TEMPO MATCH APPLIED · '+effectiveTargetBpm.toFixed(1)+' BPM · PHASE ESTIMATE ONLY');
+  setAutoStatus('TEMPO + ANALYZED BEAT PHASE APPLIED · '+effectiveTargetBpm.toFixed(1)+' BPM');
   return true;
  }catch(e){setAutoStatus('AUTO MATCH UNAVAILABLE');return false;}
 }
