@@ -4,7 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
 <meta name="description" content="VidDJ Pro — online dual YouTube decks and two-channel DJ mixer.">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css"><title>VidDJ Pro</title>
-</head>
+<style id="portrait-layout-fix">
+html,body{width:100%;min-width:0}
+.topbar,main,footer{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+.decks{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;gap:8px}
+.deck{width:100%;min-width:0;padding:7px}
+.video-row{grid-template-columns:minmax(0,1fr) 32px;gap:4px}
+.track-meta{flex-wrap:wrap}
+</style></head>
 <body class="portrait-app">
 <header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>VIDEO DJ CONSOLE</small></div><div class="status"><i></i> ONLINE · YOUTUBE</div></header>
 <main>
