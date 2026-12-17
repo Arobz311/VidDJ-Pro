@@ -42,7 +42,7 @@ async function analyzeYouTubeDeck(d){
   const normalized=String(match.title).toLowerCase();
   const track=candidates.find(t=>String(t.title||'').toLowerCase()===normalized)||candidates[0];
   if(!track?.isrc){analysisState[d]='failed';status.textContent='TRACK IDENTIFIED, BUT NO CATALOGUE MATCH FOR BPM/KEY';return;}
-  const detailResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const detailResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'accept':'application/json'}});
   const detailEnvelope=await detailResponse.json();
   if(!detailResponse.ok||detailEnvelope.code!==0)throw new Error(detailEnvelope.message||'Track analysis unavailable');
   const detail=detailEnvelope.data||{},features=detail.features||{},key=features.key||{};
