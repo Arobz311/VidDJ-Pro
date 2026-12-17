@@ -8,7 +8,7 @@ const ALLOWED_PATHS = new Set([
 
 function cors(origin) {
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+    "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? origin : "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Accept",
     "Access-Control-Max-Age": "86400",
@@ -18,16 +18,25 @@ function cors(origin) {
 
 export default {
   async fetch(request) {
+    const incoming = new URL(request.url);
+    const path = incoming.pathname;
     const origin = request.headers.get("Origin") || "";
+
+    if (path === "/health" && request.method === "GET") {
+      return Response.json({
+        ok: true,
+        service: "VidDJ Pro Song Finder proxy",
+        upstream: UPSTREAM,
+        deployed: true
+      }, { headers: cors(origin) });
+    }
+
     if (origin !== ALLOWED_ORIGIN) {
-      return new Response("Origin not allowed", { status: 403 });
+      return new Response("Origin not allowed", { status: 403, headers: cors(origin) });
     }
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors(origin) });
     }
-
-    const incoming = new URL(request.url);
-    const path = incoming.pathname;
     if (!ALLOWED_PATHS.has(path)) {
       return new Response("Endpoint not allowed", { status: 404, headers: cors(origin) });
     }
@@ -66,12 +75,14 @@ export default {
       const responseHeaders = new Headers(cors(origin));
       responseHeaders.set("Content-Type", upstream.headers.get("Content-Type") || "application/json");
       responseHeaders.set("Cache-Control", "no-store");
+      responseHeaders.set("X-Proxy-Upstream-Status", String(upstream.status));
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) {
-      return new Response(JSON.stringify({ code: 1, message: "Song Finder upstream unavailable" }), {
-        status: 502,
-        headers: { ...cors(origin), "Content-Type": "application/json" }
-      });
+      return Response.json({
+        code: 1,
+        message: "Song Finder upstream unavailable",
+        detail: error instanceof Error ? error.message : String(error)
+      }, { status: 502, headers: cors(origin) });
     }
   }
 };
