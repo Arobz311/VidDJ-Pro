@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
 <meta name="description" content="VidDJ Pro — online dual YouTube decks and two-channel DJ mixer.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css"><title>VidDJ Pro</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=17"><title>VidDJ Pro</title>
 <style id="portrait-layout-fix">
 html,body{width:100%;min-width:0}
 .topbar,main,footer{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
@@ -15,7 +15,7 @@ html,body{width:100%;min-width:0}
 <body class="portrait-app">
 <header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>VIDEO DJ CONSOLE</small></div><div class="status"><i></i> ONLINE · YOUTUBE</div></header>
 <main>
-<section class="decks">
+<section class="decks" style="display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;align-items:start!important;">
 <article class="deck" data-deck="A">
 <div class="deck-head"><h2>DECK A</h2><span class="deck-state" id="stateA">EMPTY</span></div>
 <form class="load-form" id="formA"><input id="urlA" aria-label="YouTube URL for Deck A" placeholder="YouTube URL / ID" autocomplete="off"><button type="submit">LOAD</button></form>
