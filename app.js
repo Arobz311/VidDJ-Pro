@@ -16,7 +16,47 @@ function applyPitch(d){baseRate[d]=nearestRate(d,1+pitch[d]/100);if(!bendActive[
 function bend(d,direction){if(!players[d])return;const rates=supportedRates(d).slice().sort((a,b)=>a-b);let index=rates.findIndex(r=>Math.abs(r-baseRate[d])<0.001);if(index<0)index=rates.indexOf(nearestRate(d,baseRate[d]));const next=Math.max(0,Math.min(rates.length-1,index+direction));setRate(d,rates[next]);}
 function endBend(d){bendActive[d]=false;setRate(d,baseRate[d]);}
 function setupBend(d,direction){const btn=document.getElementById((direction<0?'bendDown':'bendUp')+d);const start=()=>{if(bendActive[d])return;bendActive[d]=true;bend(d,direction);};const end=()=>{if(bendActive[d])endBend(d);};btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId);}catch(err){}start();});['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev=>btn.addEventListener(ev,end));btn.addEventListener('contextmenu',e=>e.preventDefault());}
-['A','B'].forEach(d=>{document.getElementById('form'+d).addEventListener('submit',e=>{e.preventDefault();load(d);});document.getElementById('play'+d).addEventListener('click',()=>players[d]?.playVideo());document.getElementById('pause'+d).addEventListener('click',()=>players[d]?.pauseVideo());document.getElementById('stop'+d).addEventListener('click',()=>players[d]?.stopVideo());document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});['low','mid','high'].forEach(b=>{const s=document.getElementById(b+d);s.addEventListener('input',()=>{const v=Number(s.value);document.getElementById(b+d+'Value').textContent=v+'%';});});document.getElementById('pitch'+d).addEventListener('input',e=>{pitch[d]=Number(e.target.value);document.getElementById('pitch'+d+'Value').textContent=(pitch[d]>0?'+':'')+pitch[d]+'%';applyPitch(d);});document.getElementById('pitchReset'+d).addEventListener('click',()=>{pitch[d]=0;document.getElementById('pitch'+d).value=0;document.getElementById('pitch'+d+'Value').textContent='0%';applyPitch(d);});setupBend(d,-1);setupBend(d,1);const bpm=document.getElementById('bpm'+d);try{bpm.value=localStorage.getItem('viddj-'+d+'-bpm')||'';}catch(e){}bpm.addEventListener('input',()=>{try{localStorage.setItem('viddj-'+d+'-bpm',bpm.value);}catch(e){}});});
+async function analyzeYouTubeDeck(d){
+ const input=document.getElementById('url'+d).value.trim();
+ const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
+ const id=videoId(input);
+ if(!id){status.textContent='PASTE A VALID YOUTUBE URL FIRST';return;}
+ const videoUrl='https://www.youtube.com/watch?v='+id;
+ button.disabled=true;status.textContent='IDENTIFYING TRACK · PLEASE WAIT';result.hidden=true;result.innerHTML='';
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+ try{
+  const form=new FormData();form.set('url',videoUrl);form.set('source','cli');
+  const response=await fetch('https://songfinder.dev/api/music/recognize',{method:'POST',headers:{'X-SongFinder-Client':'cli','accept':'application/json'},body:form,signal:controller.signal});
+  const envelope=await response.json();
+  if(!response.ok||envelope.code!==0)throw new Error(envelope.message||('Recognition failed (HTTP '+response.status+')'));
+  const match=envelope.data||{};
+  if(!match.matched||!match.title){status.textContent='TRACK NOT RECOGNIZED';return;}
+  status.textContent='FOUND: '+match.title+' — '+(match.artist||'Unknown artist')+' · LOOKING UP ANALYSIS';
+  const query=encodeURIComponent((match.title||'')+' '+(match.artist||''));
+  const searchResponse=await fetch('https://songfinder.dev/api/track/search?q='+query,{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const searchEnvelope=await searchResponse.json();
+  if(!searchResponse.ok||searchEnvelope.code!==0)throw new Error(searchEnvelope.message||'Track catalogue lookup failed');
+  const candidates=searchEnvelope.data||[];
+  const normalized=String(match.title).toLowerCase();
+  const track=candidates.find(t=>String(t.title||'').toLowerCase()===normalized)||candidates[0];
+  if(!track?.isrc){status.textContent='TRACK IDENTIFIED, BUT NO CATALOGUE MATCH FOR BPM/KEY';return;}
+  const detailResponse=await fetch('https://songfinder.dev/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'X-SongFinder-Client':'cli','accept':'application/json'}});
+  const detailEnvelope=await detailResponse.json();
+  if(!detailResponse.ok||detailEnvelope.code!==0)throw new Error(detailEnvelope.message||'Track analysis unavailable');
+  const detail=detailEnvelope.data||{},features=detail.features||{},key=features.key||{};
+  const bpm=features.tempo,camelot=key.camelot,keyName=key.name;
+  if(bpm==null&&!keyName&&!camelot){status.textContent='TRACK FOUND, BUT BPM / KEY DATA IS NOT AVAILABLE';return;}
+  result.hidden=false;
+  const values=[['BPM',bpm==null?'—':Number(bpm).toFixed(1)],['KEY',keyName||'—'],['CAMELOT',camelot||'—']];
+  result.innerHTML=values.map(([label,value])=>'<div class="analysis-metric"><small>'+label+'</small><b>'+value+'</b></div>').join('');
+  status.textContent='ANALYSIS FOUND · '+(match.score!=null?'MATCH '+match.score+'%':'CATALOGUE MATCH');
+  if(bpm!=null){const bpmInput=document.getElementById('bpm'+d);bpmInput.value=Number(bpm).toFixed(1);try{localStorage.setItem('viddj-'+d+'-bpm',bpmInput.value);}catch(e){}}
+ }catch(error){
+  const message=error.name==='AbortError'?'ANALYSIS TIMED OUT':error.message||'ANALYSIS FAILED';
+  status.textContent=message.includes('Failed to fetch')?'BROWSER BLOCKED API REQUEST (CORS / ACCESS)':message.toUpperCase();
+ }finally{clearTimeout(timer);button.disabled=false;}
+}
+['A','B'].forEach(d=>{document.getElementById('form'+d).addEventListener('submit',e=>{e.preventDefault();load(d);});document.getElementById('analyze'+d).addEventListener('click',()=>analyzeYouTubeDeck(d));document.getElementById('play'+d).addEventListener('click',()=>players[d]?.playVideo());document.getElementById('pause'+d).addEventListener('click',()=>players[d]?.pauseVideo());document.getElementById('stop'+d).addEventListener('click',()=>players[d]?.stopVideo());document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});['low','mid','high'].forEach(b=>{const s=document.getElementById(b+d);s.addEventListener('input',()=>{const v=Number(s.value);document.getElementById(b+d+'Value').textContent=v+'%';});});document.getElementById('pitch'+d).addEventListener('input',e=>{pitch[d]=Number(e.target.value);document.getElementById('pitch'+d+'Value').textContent=(pitch[d]>0?'+':'')+pitch[d]+'%';applyPitch(d);});document.getElementById('pitchReset'+d).addEventListener('click',()=>{pitch[d]=0;document.getElementById('pitch'+d).value=0;document.getElementById('pitch'+d+'Value').textContent='0%';applyPitch(d);});setupBend(d,-1);setupBend(d,1);const bpm=document.getElementById('bpm'+d);try{bpm.value=localStorage.getItem('viddj-'+d+'-bpm')||'';}catch(e){}bpm.addEventListener('input',()=>{try{localStorage.setItem('viddj-'+d+'-bpm',bpm.value);}catch(e){}});});
 
 function autoMatchDeck(source,target){
   const sourceBpm=Number(document.getElementById('bpm'+source).value);
