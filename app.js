@@ -17,48 +17,90 @@ function bend(d,direction){if(!players[d])return;const rates=supportedRates(d).s
 function endBend(d){bendActive[d]=false;setRate(d,baseRate[d]);}
 function setupBend(d,direction){const btn=document.getElementById((direction<0?'bendDown':'bendUp')+d);const start=()=>{if(bendActive[d])return;bendActive[d]=true;bend(d,direction);};const end=()=>{if(bendActive[d])endBend(d);};btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId);}catch(err){}start();});['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev=>btn.addEventListener(ev,end));btn.addEventListener('contextmenu',e=>e.preventDefault());}
 const SONGFINDER_PROXY_BASE='https://green-mountain-f085viddj-songfinder.robzdaholicz.workers.dev';
-async function analyzeYouTubeDeck(d){
- const input=document.getElementById('url'+d).value.trim();
- const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
- const id=videoId(input);
- if(!id){status.textContent='PASTE A VALID YOUTUBE URL FIRST';return;}
- const videoUrl='https://www.youtube.com/watch?v='+id;
- if(SONGFINDER_PROXY_BASE.includes('REPLACE-WITH-YOUR-WORKER')){status.textContent='CLOUDFLARE WORKER URL NOT CONFIGURED';return;}
- button.disabled=true;analysisState[d]='analyzing';status.textContent='IDENTIFYING TRACK · PLEASE WAIT';result.hidden=true;result.innerHTML='';
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
- try{
-  const form=new FormData();form.set('url',videoUrl);form.set('source','cli');
-  const response=await fetch(SONGFINDER_PROXY_BASE+'/api/music/recognize',{method:'POST',headers:{'accept':'application/json'},body:form,signal:controller.signal});
-  const envelope=await response.json();
-  if(!response.ok||envelope.code!==0)throw new Error(envelope.message||('Recognition failed (HTTP '+response.status+')'));
-  const match=envelope.data||{};
-  if(!match.matched||!match.title){analysisState[d]='failed';status.textContent='TRACK NOT RECOGNIZED · TRY AGAIN LATER';return;}
-  status.textContent='FOUND: '+match.title+' — '+(match.artist||'Unknown artist')+' · LOOKING UP ANALYSIS';
-  const query=encodeURIComponent((match.title||'')+' '+(match.artist||''));
-  const searchResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/search?q='+query,{headers:{'accept':'application/json'}});
-  const searchEnvelope=await searchResponse.json();
-  if(!searchResponse.ok||searchEnvelope.code!==0)throw new Error(searchEnvelope.message||'Track catalogue lookup failed');
-  const candidates=searchEnvelope.data||[];
-  const normalized=String(match.title).toLowerCase();
-  const track=candidates.find(t=>String(t.title||'').toLowerCase()===normalized)||candidates[0];
-  if(!track?.isrc){analysisState[d]='failed';status.textContent='TRACK IDENTIFIED, BUT NO CATALOGUE MATCH FOR BPM/KEY';return;}
-  const detailResponse=await fetch(SONGFINDER_PROXY_BASE+'/api/track/detail?isrc='+encodeURIComponent(track.isrc),{headers:{'accept':'application/json'}});
-  const detailEnvelope=await detailResponse.json();
-  if(!detailResponse.ok||detailEnvelope.code!==0)throw new Error(detailEnvelope.message||'Track analysis unavailable');
-  const detail=detailEnvelope.data||{},features=detail.features||{},key=features.key||{};
-  const bpm=features.tempo,camelot=key.camelot,keyName=key.name;
-  if(bpm==null&&!keyName&&!camelot){analysisState[d]='failed';status.textContent='TRACK FOUND, BUT BPM / KEY DATA IS NOT AVAILABLE';return;}
-  result.hidden=false;
-  const values=[['BPM',bpm==null?'—':Number(bpm).toFixed(1)],['KEY',keyName||'—'],['CAMELOT',camelot||'—']];
-  result.innerHTML=values.map(([label,value])=>'<div class="analysis-metric"><small>'+label+'</small><b>'+value+'</b></div>').join('');
-  analysisState[d]=bpm!=null?'ready':'partial';status.textContent='ANALYSIS FOUND · '+(match.score!=null?'MATCH '+match.score+'%':'CATALOGUE MATCH');
-  if(bpm!=null){const bpmInput=document.getElementById('bpm'+d);bpmInput.value=Number(bpm).toFixed(1);try{localStorage.setItem('viddj-'+d+'-bpm',bpmInput.value);}catch(e){}}
- }catch(error){
-  analysisState[d]='failed';const message=error.name==='AbortError'?'ANALYSIS TIMED OUT':error.message||'ANALYSIS FAILED';
-  status.textContent=message.includes('Failed to fetch')?'API ACCESS BLOCKED · CORS / NETWORK':message.toUpperCase();
- }finally{clearTimeout(timer);button.disabled=false;}
+let essentiaInstancePromise=null;
+async function getEssentia(){
+ if(essentiaInstancePromise)return essentiaInstancePromise;
+ essentiaInstancePromise=(async()=>{
+  if(typeof window.EssentiaWASM!=='function'||typeof window.Essentia!=='function')throw new Error('ESSENTIA.JS LIBRARY NOT LOADED');
+  const wasm=await window.EssentiaWASM();
+  return new window.Essentia(wasm,false);
+ })();
+ try{return await essentiaInstancePromise;}catch(e){essentiaInstancePromise=null;throw e;}
 }
-['A','B'].forEach(d=>{document.getElementById('form'+d).addEventListener('submit',e=>{e.preventDefault();load(d);});document.getElementById('analyze'+d).addEventListener('click',()=>analyzeYouTubeDeck(d));document.getElementById('play'+d).addEventListener('click',()=>players[d]?.playVideo());document.getElementById('pause'+d).addEventListener('click',()=>players[d]?.pauseVideo());document.getElementById('stop'+d).addEventListener('click',()=>players[d]?.stopVideo());document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});['low','mid','high'].forEach(b=>{const s=document.getElementById(b+d);s.addEventListener('input',()=>{const v=Number(s.value);document.getElementById(b+d+'Value').textContent=v+'%';});});document.getElementById('pitch'+d).addEventListener('input',e=>{pitch[d]=Number(e.target.value);document.getElementById('pitch'+d+'Value').textContent=(pitch[d]>0?'+':'')+pitch[d]+'%';applyPitch(d);});document.getElementById('pitchReset'+d).addEventListener('click',()=>{pitch[d]=0;document.getElementById('pitch'+d).value=0;document.getElementById('pitch'+d+'Value').textContent='0%';applyPitch(d);});setupBend(d,-1);setupBend(d,1);const bpm=document.getElementById('bpm'+d);try{bpm.value=localStorage.getItem('viddj-'+d+'-bpm')||'';}catch(e){}bpm.addEventListener('input',()=>{try{localStorage.setItem('viddj-'+d+'-bpm',bpm.value);}catch(e){}});});
+const camelotMajor=['8B','3B','10B','5B','12B','7B','2B','9B','4B','11B','6B','1B'];
+const camelotMinor=['5A','12A','7A','2A','9A','4A','11A','6A','1A','8A','3A','10A'];
+const pitchNames=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function toCamelot(key,scale){
+ const normalized=String(key||'').replace('♭','b').replace('♯','#').trim();
+ const enharmonic={'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#'};
+ const note=enharmonic[normalized]||normalized;
+ const index=pitchNames.indexOf(note);
+ if(index<0)return '—';
+ return (String(scale).toLowerCase().includes('minor')?camelotMinor:camelotMajor)[index];
+}
+async function captureTabAudioAndAnalyze(d){
+ const status=document.getElementById('analysisStatus'+d),result=document.getElementById('analysisResult'+d),button=document.getElementById('analyze'+d);
+ if(!navigator.mediaDevices?.getDisplayMedia){status.textContent='TAB AUDIO CAPTURE REQUIRES CHROME / EDGE';return;}
+ if(!window.MediaRecorder){status.textContent='THIS BROWSER DOES NOT SUPPORT AUDIO RECORDING';return;}
+ button.disabled=true;analysisState[d]='analyzing';result.hidden=true;result.innerHTML='';
+ let stream=null,recorder=null,audioContext=null;
+ try{
+  status.textContent='SELECT THIS CHROME TAB AND ENABLE SHARE TAB AUDIO';
+  stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});
+  const audioTracks=stream.getAudioTracks();
+  if(!audioTracks.length)throw new Error('NO TAB AUDIO RECEIVED · SELECT A CHROME TAB AND CHECK SHARE TAB AUDIO');
+  const audioOnly=new MediaStream(audioTracks);
+  const mimeType=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=new MediaRecorder(audioOnly,mimeType?{mimeType}:undefined);
+  const chunks=[];
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  const recordingDone=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error('AUDIO CAPTURE FAILED'));});
+  recorder.start(500);
+  for(let seconds=20;seconds>0;seconds--){
+   status.textContent='CAPTURING TAB AUDIO · '+seconds+'s REMAINING';
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   if(audioTracks[0].readyState!=='live')throw new Error('TAB AUDIO SHARE WAS STOPPED');
+  }
+  recorder.stop();await recordingDone;
+  stream.getTracks().forEach(track=>track.stop());stream=null;
+  status.textContent='DECODING AUDIO · PLEASE WAIT';
+  const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+  if(!blob.size)throw new Error('NO AUDIO DATA CAPTURED · CHECK SHARE TAB AUDIO');
+  audioContext=new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
+  const audioBuffer=await audioContext.decodeAudioData(await blob.arrayBuffer());
+  if(audioBuffer.duration<8)throw new Error('AUDIO SAMPLE TOO SHORT');
+  const mono=new Float32Array(audioBuffer.length);
+  const left=audioBuffer.getChannelData(0);
+  if(audioBuffer.numberOfChannels>1){const right=audioBuffer.getChannelData(1);for(let i=0;i<mono.length;i++)mono[i]=(left[i]+right[i])*0.5;}else mono.set(left);
+  const essentia=await getEssentia();
+  status.textContent='ANALYZING BPM, BEATS AND KEY WITH ESSENTIA.JS';
+  const signal=essentia.arrayToVector(mono);
+  const rhythm=essentia.RhythmExtractor(signal);
+  const tonal=essentia.KeyExtractor(signal,true,4096,4096,12,3500,60,25,0.2,'bgate',44100,0.0001,440,'cosine','hann');
+  const bpm=Number(rhythm.bpm)||0;
+  const keyName=String(tonal.key||'');
+  const scale=String(tonal.scale||'');
+  const camelot=toCamelot(keyName,scale);
+  const ticks=essentia.vectorToArray(rhythm.ticks);
+  const beatOffset=ticks.length?Number(ticks[0]):null;
+  if(!bpm&&!keyName)throw new Error('AUDIO ANALYSIS DID NOT FIND RELIABLE BPM / KEY · TRY A LOUDER 20s SECTION');
+  const values=[['BPM',bpm?bpm.toFixed(1):'—'],['KEY',keyName?(keyName+' '+scale):'—'],['CAMELOT',camelot],['FIRST BEAT',beatOffset==null?'—':beatOffset.toFixed(3)+'s']];
+  result.innerHTML=values.map(([label,value])=>'<div class="analysis-metric"><small>'+label+'</small><b>'+value+'</b></div>').join('');
+  result.hidden=false;
+  if(bpm>0){const bpmInput=document.getElementById('bpm'+d);bpmInput.value=bpm.toFixed(1);try{localStorage.setItem('viddj-'+d+'-bpm',bpmInput.value);}catch(e){}}
+  analysisState[d]=bpm>0?'ready':'partial';
+  status.textContent='LOCAL AUDIO ANALYSIS COMPLETE · ESSENTIA.JS';
+ }catch(error){
+  analysisState[d]='failed';
+  status.textContent=(error.message||'LOCAL AUDIO ANALYSIS FAILED').toUpperCase();
+ }finally{
+  if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){}}
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  if(audioContext){try{await audioContext.close();}catch(e){}}
+  button.disabled=false;
+ }
+}
+['A','B'].forEach(d=>{document.getElementById('form'+d).addEventListener('submit',e=>{e.preventDefault();load(d);});document.getElementById('analyze'+d).addEventListener('click',()=>captureTabAudioAndAnalyze(d));document.getElementById('play'+d).addEventListener('click',()=>players[d]?.playVideo());document.getElementById('pause'+d).addEventListener('click',()=>players[d]?.pauseVideo());document.getElementById('stop'+d).addEventListener('click',()=>players[d]?.stopVideo());document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});['low','mid','high'].forEach(b=>{const s=document.getElementById(b+d);s.addEventListener('input',()=>{const v=Number(s.value);document.getElementById(b+d+'Value').textContent=v+'%';});});document.getElementById('pitch'+d).addEventListener('input',e=>{pitch[d]=Number(e.target.value);document.getElementById('pitch'+d+'Value').textContent=(pitch[d]>0?'+':'')+pitch[d]+'%';applyPitch(d);});document.getElementById('pitchReset'+d).addEventListener('click',()=>{pitch[d]=0;document.getElementById('pitch'+d).value=0;document.getElementById('pitch'+d+'Value').textContent='0%';applyPitch(d);});setupBend(d,-1);setupBend(d,1);const bpm=document.getElementById('bpm'+d);try{bpm.value=localStorage.getItem('viddj-'+d+'-bpm')||'';}catch(e){}bpm.addEventListener('input',()=>{try{localStorage.setItem('viddj-'+d+'-bpm',bpm.value);}catch(e){}});});
 
 function autoMatchDeck(source,target){
  const sourceBpm=Number(document.getElementById('bpm'+source).value),targetBpm=Number(document.getElementById('bpm'+target).value);
