@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080a0f">
-  <meta name="description" content="VidDJ Pro — browser-based dual YouTube video player prototype.">
+  <meta name="description" content="VidDJ Pro — browser-based dual YouTube video player with two-channel volume mixing controls.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
@@ -17,8 +17,8 @@
   </header>
   <main>
     <section class="notice">
-      <strong>Prototype — official YouTube players</strong>
-      <span>Load a video in each deck. YouTube playback remains inside its official player; external audio mixing, EQ, pitch and crossfading are not available.</span>
+      <strong>YOUTUBE DUAL DECK</strong>
+      <span>Load one official YouTube video per deck. Channel volume, master volume and crossfader control the official players. EQ, pitch and audio effects are not available.</span>
     </section>
     <section class="decks">
       <article class="deck" data-deck="A">
@@ -33,7 +33,12 @@
           <button class="control" id="pauseA" disabled>PAUSE</button>
           <button class="control" id="stopA" disabled>STOP</button>
         </div>
-        <p class="hint">Playback and controls are provided by YouTube.</p>
+        <div class="channel-strip">
+          <div class="strip-head"><label for="channelA">CHANNEL A VOLUME</label><strong id="volValueA">45%</strong></div>
+          <input class="mixer-slider" id="channelA" type="range" min="0" max="100" value="70">
+          <div class="level-track"><span id="meterA"></span></div>
+        </div>
+        <p class="hint">Playback and volume control are provided through the official YouTube player.</p>
       </article>
       <article class="deck" data-deck="B">
         <div class="deck-head"><h2>DECK B</h2><span class="deck-state" id="stateB">EMPTY</span></div>
@@ -47,15 +52,30 @@
           <button class="control" id="pauseB" disabled>PAUSE</button>
           <button class="control" id="stopB" disabled>STOP</button>
         </div>
-        <p class="hint">Playback and controls are provided by YouTube.</p>
+        <div class="channel-strip">
+          <div class="strip-head"><label for="channelB">CHANNEL B VOLUME</label><strong id="volValueB">45%</strong></div>
+          <input class="mixer-slider" id="channelB" type="range" min="0" max="100" value="70">
+          <div class="level-track"><span id="meterB"></span></div>
+        </div>
+        <p class="hint">Playback and volume control are provided through the official YouTube player.</p>
       </article>
     </section>
     <section class="tools">
-      <div class="tool-card"><label>VIDEO SEARCH</label><p>Search the YouTube catalog in a new tab.</p><form id="searchForm"><input id="searchQuery" placeholder="Artist, track or video title" aria-label="Search YouTube"><button type="submit">SEARCH YOUTUBE ↗</button></form></div>
-      <div class="tool-card"><label>DJ MIXER</label><p>Audio crossfader, EQ, pitch, effects and recording are unavailable for embedded YouTube audio.</p><div class="locked"><span>🔒</span> MIXING ENGINE NOT CONNECTED</div></div>
+      <div class="tool-card">
+        <label>VIDEO SEARCH</label><p>Search the YouTube catalog in a new tab.</p>
+        <form id="searchForm"><input id="searchQuery" placeholder="Artist, track or video title" aria-label="Search YouTube"><button type="submit">SEARCH YOUTUBE ↗</button></form>
+      </div>
+      <div class="tool-card mixer-card">
+        <label>2-CHANNEL DJ MIXER</label>
+        <div class="mix-row"><span>DECK A</span><input class="mixer-slider" id="crossfader" type="range" min="0" max="100" value="50"><span>DECK B</span></div>
+        <div class="cross-label"><span>A ONLY</span><strong id="crossValue">CENTER</strong><span>B ONLY</span></div>
+        <div class="master-row"><label for="master">MASTER VOLUME</label><strong id="masterValue">80%</strong></div>
+        <input class="mixer-slider master-slider" id="master" type="range" min="0" max="100" value="80">
+        <p class="mixer-note">Crossfader blends the two YouTube player volume levels. This is player-volume control, not audio signal processing.</p>
+      </div>
     </section>
   </main>
-  <footer>VIDDJ PRO · BROWSER PROTOTYPE · YOUTUBE PLAYER TERMS APPLY</footer>
+  <footer>VIDDJ PRO · BROWSER EDITION · YOUTUBE PLAYER TERMS APPLY</footer>
   <script src="./app.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
