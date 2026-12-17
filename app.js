@@ -1,4 +1,68 @@
 const players={A:null,B:null};
+let matchData={A:null,B:null},captureContext=null,matchBusy=false;
+function estimateBeat(samples,sampleRate){
+ const step=0.05,env=[];
+ for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(sampleRate*step))){
+  let sum=0,n=0;for(let j=i;j<Math.min(samples.length,i+Math.floor(sampleRate*step));j++){sum+=samples[j]*samples[j];n++;}
+  env.push(Math.sqrt(sum/Math.max(1,n)));
+ }
+ const mean=env.reduce((a,b)=>a+b,0)/env.length;
+ const flux=env.map((v,i)=>Math.max(0,v-(env[i-1]||v)-mean*0.015));
+ let best={score:-Infinity,lag:0};
+ const minLag=Math.floor(60/180/step),maxLag=Math.ceil(60/65/step);
+ for(let lag=minLag;lag<=maxLag;lag++){
+  let score=0;for(let i=lag;i<flux.length;i++)score+=flux[i]*flux[i-lag];
+  if(score>best.score)best={score,lag};
+ }
+ let bpm=60/(best.lag*step);
+ if(bpm<70)bpm*=2;if(bpm>160)bpm/=2;
+ const peaks=[];for(let i=1;i<flux.length-1;i++)if(flux[i]>flux[i-1]&&flux[i]>=flux[i+1]&&flux[i]>mean*0.025)peaks.push(i*step);
+ let phase=peaks.length?peaks[0]:0;
+ return {bpm,phase};
+}
+async function captureDeck(d,stream){
+ const p=players[d];if(!p)throw new Error('Deck '+d+' belum dimuat.');
+ try{p.pauseVideo();}catch(e){}
+ const audioContext=new (window.AudioContext||window.webkitAudioContext)();
+ await audioContext.resume();
+ const source=audioContext.createMediaStreamSource(stream),analyser=audioContext.createAnalyser();
+ analyser.fftSize=2048;source.connect(analyser);
+ const buffer=new Float32Array(analyser.fftSize),samples=[];
+ const startTime=performance.now(),startMedia=p.getCurrentTime();
+ p.playVideo();
+ await new Promise(resolve=>{
+  const collect=()=>{analyser.getFloatTimeDomainData(buffer);for(let i=0;i<buffer.length;i+=4)samples.push(buffer[i]);if(performance.now()-startTime<14000)requestAnimationFrame(collect);else resolve();};
+  requestAnimationFrame(collect);
+ });
+ p.pauseVideo();source.disconnect();await audioContext.close();
+ const result=estimateBeat(samples,audioContext.sampleRate/4);
+ result.mediaPhase=startMedia+result.phase;
+ return result;
+}
+async function runBeatMatch(){
+ if(matchBusy)return;
+ if(!players.A||!players.B){setAutoStatus('LOAD BOTH DECKS BEFORE BEATMATCH');return;}
+ if(!navigator.mediaDevices?.getDisplayMedia){setAutoStatus('TAB AUDIO CAPTURE IS NOT SUPPORTED IN THIS BROWSER');return;}
+ matchBusy=true;const button=document.getElementById('beatMatchButton');if(button)button.disabled=true;
+ let stream;
+ try{
+  setAutoStatus('SELECT THIS CHROME TAB AND ENABLE SHARE TAB AUDIO');
+  stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+  if(!stream.getAudioTracks().length)throw new Error('Share tab audio belum diaktifkan. Pilih tab VidDJ Pro dan centang Share tab audio.');
+  setAutoStatus('ANALYZING DECK A · 14 SECONDS');
+  matchData.A=await captureDeck('A',stream);
+  setAutoStatus('ANALYZING DECK B · 14 SECONDS');
+  matchData.B=await captureDeck('B',stream);
+  const a=matchData.A.bpm,b=matchData.B.bpm,ratio=a/b;
+  const available=players.B.getAvailablePlaybackRates?.()||[0.5,0.75,1,1.25,1.5,2];
+  const desired=available.reduce((best,r)=>Math.abs(r-ratio)<Math.abs(best-ratio)?r:best,available[0]);
+  players.B.setPlaybackRate(desired);
+  matchData.ratio=desired;
+  setAutoStatus('BEAT ANALYSIS READY · DECK A '+a.toFixed(1)+' BPM / DECK B '+b.toFixed(1)+' BPM · RATE '+desired+'×');
+ }catch(error){setAutoStatus(error.message||'BEAT ANALYSIS FAILED');}
+ finally{if(stream)stream.getTracks().forEach(t=>t.stop());matchBusy=false;if(button)button.disabled=false;}
+}
+
 const states={A:document.getElementById('stateA'),B:document.getElementById('stateB')};
 const channel={A:100,B:100};
 let crossfader=50,master=80,lastCrossfader=50;
@@ -33,7 +97,7 @@ function setAutoStatus(message){const el=document.getElementById('autoMixStatus'
 function startTargetDeck(source,target){
  if(!players[target]){setAutoStatus('LOAD DECK '+target+' TO COMPLETE THE CROSSFADE');return;}
  try{
-  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
+  if(matchData.A&&matchData.B&&target==='B'){try{players.B.setPlaybackRate(matchData.ratio||1);}catch(e){}}\n  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
   setAutoStatus('SMART CROSSFADE ACTIVE · '+source+' → '+target);
  }catch(e){setAutoStatus('SMART CROSSFADE READY · CHECK DECK '+target);}
 }
@@ -62,7 +126,7 @@ function updateCrossfader(){
  document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});
  ['low','mid','high'].forEach(b=>{const slider=document.getElementById(b+d);slider.addEventListener('input',()=>{document.getElementById(b+d+'Value').textContent=slider.value+'%';});});
 });
-document.getElementById('crossfader').value=50;updateCrossfader();
+document.getElementById('beatMatchButton')?.addEventListener('click',runBeatMatch);\ndocument.getElementById('crossfader').value=50;updateCrossfader();
 document.getElementById('crossfader').addEventListener('input',e=>{const next=Number(e.target.value);prepareCrossfade(next);crossfader=next;updateCrossfader();applyMix();});
 document.getElementById('master').addEventListener('input',e=>{master=Number(e.target.value);applyMix();});
 document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('searchQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener');});
