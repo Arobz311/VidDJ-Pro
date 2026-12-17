@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
 <meta name="description" content="VidDJ Pro — online dual YouTube decks and two-channel DJ mixer.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=28"><title>VidDJ Pro</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=29"><title>VidDJ Pro</title>
 </head>
 <body class="portrait-app">
 <header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>VIDEO DJ CONSOLE</small></div><div class="status"><i></i> ONLINE · YOUTUBE</div></header>
@@ -44,10 +44,10 @@
 </div>
 <div class="cross-section"><div class="cross-head"><label for="crossfader">CROSSFADER</label><strong id="crossValue">CENTER</strong></div><div class="cross-label"><span>DECK A</span><span>DECK B</span></div><input class="mixer-slider cross-slider" id="crossfader" type="range" min="0" max="100" value="50">
 <div class="master-row"><label for="master">MASTER VOLUME</label><strong id="masterValue">80%</strong></div><input class="mixer-slider master-slider" id="master" type="range" min="0" max="100" value="80"></div>
-<div class="beatmatch-row"><button type="button" class="control primary" id="beatMatchButton">ANALYZE &amp; BEATMATCH</button><span class="beatmatch-hint">Allow Chrome tab-audio sharing</span></div><div class="auto-mix-status" id="autoMixStatus" role="status">SMART CROSSFADE READY · MOVE CROSSFADER TO START</div><p class="mixer-note">Beatmatch: analisis audio dilakukan bergantian untuk tiap deck melalui izin Share tab audio Chrome. Sistem mencoba memperkirakan tempo dan menyesuaikan playback rate Deck B; hasilnya bergantung pada karakter audio dan pilihan playback rate YouTube.</p>
+
 </section>
 <section class="search-card"><label for="searchQuery">YOUTUBE SEARCH</label><form id="searchForm"><input id="searchQuery" placeholder="Artist, track or video title" aria-label="Search YouTube"><button type="submit">SEARCH ↗</button></form></section>
 </main>
 <footer>VIDDJ PRO · PORTRAIT BROWSER EDITION · INTERNET REQUIRED</footer>
-<script src="./app.js?v=35"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
+<script src="./app.js?v=36"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
 </body></html>
