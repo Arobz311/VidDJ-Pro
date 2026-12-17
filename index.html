@@ -14,7 +14,7 @@
 <form class="load-form" id="formA"><input id="urlA" aria-label="YouTube URL for Deck A" placeholder="YouTube URL / ID" autocomplete="off"><button type="submit">LOAD</button></form>
 <div class="video-row"><div class="player-wrap"><div id="playerA" class="player"></div><div class="empty" id="emptyA">LOAD VIDEO A</div></div>
 <aside class="pitch-side"><label for="pitchA">PITCH</label><output id="pitchAValue">0%</output><input id="pitchA" class="pitch-slider" type="range" min="-8" max="8" step="1" value="0"><button type="button" class="pitch-reset" id="pitchResetA">RESET</button></aside></div>
-<div class="track-meta"><div class="track-title" id="titleA">No video loaded</div><div class="track-data"><label>BPM <input id="bpmA" type="number" min="40" max="240" placeholder="—"></label><label>KEY <input id="keyA" type="text" maxlength="8" placeholder="—"></label></div></div>
+<div class="track-meta"><div class="track-title" id="titleA">No video loaded</div><div class="track-data"><label>BPM <input id="bpmA" type="number" min="40" max="240" placeholder="—"></label><label>KEY <input id="keyA" type="text" maxlength="12" placeholder="e.g. Am"></label><label>CAM <output id="camelotA">—</output></label></div></div>
 <div class="waveform" id="waveA" aria-label="Decorative waveform preview"></div>
 <div class="deck-controls"><button class="control primary" id="playA" disabled>PLAY</button><button class="control" id="pauseA" disabled>PAUSE</button><button class="control" id="stopA" disabled>STOP</button></div>
 </article><article class="deck" data-deck="B">
@@ -22,7 +22,7 @@
 <form class="load-form" id="formB"><input id="urlB" aria-label="YouTube URL for Deck B" placeholder="YouTube URL / ID" autocomplete="off"><button type="submit">LOAD</button></form>
 <div class="video-row"><div class="player-wrap"><div id="playerB" class="player"></div><div class="empty" id="emptyB">LOAD VIDEO B</div></div>
 <aside class="pitch-side"><label for="pitchB">PITCH</label><output id="pitchBValue">0%</output><input id="pitchB" class="pitch-slider" type="range" min="-8" max="8" step="1" value="0"><button type="button" class="pitch-reset" id="pitchResetB">RESET</button></aside></div>
-<div class="track-meta"><div class="track-title" id="titleB">No video loaded</div><div class="track-data"><label>BPM <input id="bpmB" type="number" min="40" max="240" placeholder="—"></label><label>KEY <input id="keyB" type="text" maxlength="8" placeholder="—"></label></div></div>
+<div class="track-meta"><div class="track-title" id="titleB">No video loaded</div><div class="track-data"><label>BPM <input id="bpmB" type="number" min="40" max="240" placeholder="—"></label><label>KEY <input id="keyB" type="text" maxlength="12" placeholder="e.g. Am"></label><label>CAM <output id="camelotB">—</output></label></div></div>
 <div class="waveform" id="waveB" aria-label="Decorative waveform preview"></div>
 <div class="deck-controls"><button class="control primary" id="playB" disabled>PLAY</button><button class="control" id="pauseB" disabled>PAUSE</button><button class="control" id="stopB" disabled>STOP</button></div>
 </article>
@@ -45,7 +45,7 @@
 <div class="sync-row"><span>BEAT SYNC</span><button type="button" id="syncA" class="sync-button">SYNC A → B</button><button type="button" id="syncB" class="sync-button">SYNC B → A</button></div>
 <div class="cross-section"><div class="cross-head"><label for="crossfader">CROSSFADER</label><strong id="crossValue">CENTER</strong></div><div class="cross-label"><span>DECK A</span><span>DECK B</span></div><input class="mixer-slider cross-slider" id="crossfader" type="range" min="0" max="100" value="50">
 <div class="master-row"><label for="master">MASTER VOLUME</label><strong id="masterValue">80%</strong></div><input class="mixer-slider master-slider" id="master" type="range" min="0" max="100" value="80"></div>
-<p class="mixer-note">BPM and KEY are manual reference fields. Waveform is a visual guide, not audio analysis. YouTube only permits limited playback-rate choices; pitch and SYNC are approximate. EQ is visual only.</p>
+<p class="mixer-note">BPM and KEY are manually entered reference data and saved in this browser. Camelot is calculated from the entered musical key. Waveform is a visual guide, not audio analysis. YouTube only permits limited playback-rate choices; pitch and SYNC are approximate. EQ is visual only.</p>
 </section>
 <section class="search-card"><label for="searchQuery">YOUTUBE SEARCH</label><form id="searchForm"><input id="searchQuery" placeholder="Artist, track or video title" aria-label="Search YouTube"><button type="submit">SEARCH ↗</button></form></section>
 </main>
