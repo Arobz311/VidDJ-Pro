@@ -98,7 +98,8 @@ function setAutoStatus(message){const el=document.getElementById('autoMixStatus'
 function startTargetDeck(source,target){
  if(!players[target]){setAutoStatus('LOAD DECK '+target+' TO COMPLETE THE CROSSFADE');return;}
  try{
-  if(matchData.A&&matchData.B){try{const rate=target==='B'?(matchData.ratio||1):(matchData.inverseRatio||1);players[target].setPlaybackRate(rate);}catch(e){}}\n  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
+  if(matchData.A&&matchData.B){try{const rate=target==='B'?(matchData.ratio||1):(matchData.inverseRatio||1);players[target].setPlaybackRate(rate);}catch(e){}}
+  if(players[target].getPlayerState()!==YT.PlayerState.PLAYING)players[target].playVideo();
   setAutoStatus('SMART CROSSFADE ACTIVE · '+source+' → '+target);
  }catch(e){setAutoStatus('SMART CROSSFADE READY · CHECK DECK '+target);}
 }
@@ -127,7 +128,8 @@ function updateCrossfader(){
  document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});
  ['low','mid','high'].forEach(b=>{const slider=document.getElementById(b+d);slider.addEventListener('input',()=>{document.getElementById(b+d+'Value').textContent=slider.value+'%';});});
 });
-document.getElementById('beatMatchButton')?.addEventListener('click',runBeatMatch);\ndocument.getElementById('crossfader').value=50;updateCrossfader();
+document.getElementById('beatMatchButton')?.addEventListener('click',runBeatMatch);
+document.getElementById('crossfader').value=50;updateCrossfader();
 document.getElementById('crossfader').addEventListener('input',e=>{const next=Number(e.target.value);prepareCrossfade(next);crossfader=next;updateCrossfader();applyMix();});
 document.getElementById('master').addEventListener('input',e=>{master=Number(e.target.value);applyMix();});
 document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('searchQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener');});
