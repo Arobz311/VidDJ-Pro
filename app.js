@@ -66,6 +66,13 @@ function load(deck){
   document.getElementById('pause'+deck).addEventListener('click',()=>players[deck]?.pauseVideo());
   document.getElementById('stop'+deck).addEventListener('click',()=>players[deck]?.stopVideo());
   document.getElementById('channel'+deck).addEventListener('input',e=>{channel[deck]=Number(e.target.value);applyMix();});
+  ['low','mid','high'].forEach(band=>{
+    const slider=document.getElementById(band+deck);
+    slider.addEventListener('input',()=>{
+      const value=Number(slider.value);
+      document.getElementById(band+deck+'Value').textContent=value>0?'+'+value:value;
+    });
+  });
 });
 document.getElementById('crossfader').addEventListener('input',e=>{crossfader=Number(e.target.value);applyMix();});
 document.getElementById('master').addEventListener('input',e=>{master=Number(e.target.value);applyMix();});
