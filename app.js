@@ -18,6 +18,40 @@ function bend(d,direction){if(!players[d])return;const rates=supportedRates(d).s
 function endBend(d){bendActive[d]=false;setRate(d,baseRate[d]);}
 function setupBend(d,direction){const btn=document.getElementById((direction<0?'bendDown':'bendUp')+d);const start=()=>{if(bendActive[d])return;bendActive[d]=true;bend(d,direction);};const end=()=>{if(bendActive[d])endBend(d);};btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId);}catch(err){}start();});['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev=>btn.addEventListener(ev,end));btn.addEventListener('contextmenu',e=>e.preventDefault());}
 ['A','B'].forEach(d=>{document.getElementById('form'+d).addEventListener('submit',e=>{e.preventDefault();load(d);});document.getElementById('play'+d).addEventListener('click',()=>players[d]?.playVideo());document.getElementById('pause'+d).addEventListener('click',()=>players[d]?.pauseVideo());document.getElementById('stop'+d).addEventListener('click',()=>players[d]?.stopVideo());document.getElementById('channel'+d).addEventListener('input',e=>{channel[d]=Number(e.target.value);applyMix();});['low','mid','high'].forEach(b=>{const s=document.getElementById(b+d);s.addEventListener('input',()=>{const v=Number(s.value);document.getElementById(b+d+'Value').textContent=v+'%';});});document.getElementById('pitch'+d).addEventListener('input',e=>{pitch[d]=Number(e.target.value);document.getElementById('pitch'+d+'Value').textContent=(pitch[d]>0?'+':'')+pitch[d]+'%';applyPitch(d);});document.getElementById('pitchReset'+d).addEventListener('click',()=>{pitch[d]=0;document.getElementById('pitch'+d).value=0;document.getElementById('pitch'+d+'Value').textContent='0%';applyPitch(d);});setupBend(d,-1);setupBend(d,1);const bpm=document.getElementById('bpm'+d);try{bpm.value=localStorage.getItem('viddj-'+d+'-bpm')||'';}catch(e){}drawWave(d);bpm.addEventListener('input',()=>{try{localStorage.setItem('viddj-'+d+'-bpm',bpm.value);}catch(e){}drawWave(d);});});
+
+function syncDeck(source,target){
+  const sourceBpm=Number(document.getElementById('bpm'+source).value);
+  const targetBpm=Number(document.getElementById('bpm'+target).value);
+  if(!players[source]||!players[target]){alert('Load both YouTube decks before using SYNC.');return;}
+  if(!sourceBpm||!targetBpm||sourceBpm<40||sourceBpm>240||targetBpm<40||targetBpm>240){alert('Enter a valid manual BPM for both decks first.');return;}
+  try{
+    const sourceRate=players[source].getPlaybackRate?.()||1;
+    const desiredRate=sourceRate*sourceBpm/targetBpm;
+    const chosenRate=nearestRate(target,desiredRate);
+    baseRate[target]=chosenRate;
+    pitch[target]=Math.round((chosenRate-1)*100);
+    document.getElementById('pitch'+target).value=Math.max(-8,Math.min(8,pitch[target]));
+    document.getElementById('pitch'+target+'Value').textContent=(pitch[target]>0?'+':'')+pitch[target]+'%';
+    setRate(target,chosenRate);
+    const effectiveSourceBpm=sourceBpm*sourceRate;
+    const effectiveTargetBpm=targetBpm*chosenRate;
+    const sourceTime=players[source].getCurrentTime();
+    const targetTime=players[target].getCurrentTime();
+    const sourcePhase=((sourceTime*effectiveSourceBpm/60)%1+1)%1;
+    const targetPhase=((targetTime*effectiveTargetBpm/60)%1+1)%1;
+    let phaseDelta=sourcePhase-targetPhase;
+    if(phaseDelta>0.5)phaseDelta-=1;
+    if(phaseDelta< -0.5)phaseDelta+=1;
+    const correctedTime=Math.max(0,targetTime+phaseDelta*60/effectiveTargetBpm);
+    players[target].seekTo(correctedTime,true);
+    players[target].playVideo();
+    const achieved=effectiveTargetBpm;
+    document.getElementById('beatState'+target).textContent='SYNC ~ '+achieved.toFixed(1)+' BPM';
+  }catch(e){alert('This video does not support the requested sync controls.');}
+}
+document.getElementById('syncA').addEventListener('click',()=>syncDeck('A','B'));
+document.getElementById('syncB').addEventListener('click',()=>syncDeck('B','A'));
+
 function updateCrossfader(){const start=Math.min(crossfader,50),end=Math.max(crossfader,50);const el=document.getElementById('crossfader');el.style.setProperty('--active-start',start+'%');el.style.setProperty('--active-end',end+'%');}document.getElementById('crossfader').value=50;updateCrossfader();document.getElementById('crossfader').addEventListener('input',e=>{crossfader=Number(e.target.value);updateCrossfader();applyMix();});document.getElementById('master').addEventListener('input',e=>{master=Number(e.target.value);applyMix();});
 document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('searchQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener');});
 window.onYouTubeIframeAPIReady=()=>{};const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);applyMix();setInterval(()=>['A','B'].forEach(d=>{updateTime(d);updateWave(d);}),50);
