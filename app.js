@@ -100,27 +100,32 @@ function setEQ(d,band,value){const t=getDeck(d);if(!t)return;const db=(Number(va
 function pitchBend(d,dir){const t=getDeck(d);if(!t?.playing)return;const next=Math.max(.85,Math.min(1.15,t.source.playbackRate.value*(dir>0?1.015:1/1.015)));t.source.playbackRate.setTargetAtTime(next,audio.ctx.currentTime,.02);$('bend'+(dir>0?'Up':'Down')+d).classList.add('active');}
 function releaseBend(d){const t=getDeck(d);if(t?.playing)t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.08);['bendDown','bendUp'].forEach(x=>$(x+d).classList.remove('active'));}
 function setTempo(d,value){const t=getDeck(d);if(!t)return;const adjust=1+Number(value)/100;t.tempoAdjust=adjust;if(t.playing){t.rate=(t.bpm&&t.syncTargetBpm?t.syncTargetBpm/t.bpm:1)*adjust;t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.06);} $('tempoValue'+d).textContent=(value>0?'+':'')+Number(value).toFixed(1)+'%';}
-function nearestBeat(t,now){const beats=t.beats;if(!beats?.length)return null;let lo=0,hi=beats.length;while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}return beats[Math.min(lo,beats.length-1)]??null;}
+function nearestBeat(t,now){const beats=t.beats;if(!beats?.length)return null;let lo=0,hi=beats.length;while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}if(lo<beats.length)return beats[lo];const interval=t.beatInterval||60/t.bpm;return beats[beats.length-1]+Math.ceil((now-beats[beats.length-1]+.015)/interval)*interval;}
 function syncStart(source,target){
- const a=getDeck(source),b=getDeck(target);if(!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){status(target,'SYNC NEEDS BPM + BEAT GRID');return false;}
- const sourceNow=currentTime(a),sourceNext=nearestBeat(a,sourceNow);if(sourceNext===null)return false;
- // choose the first target beat marker; both decks begin on the same scheduled audio-clock instant
- const delay=Math.max(.025,(sourceNext-sourceNow)/Math.max(.01,a.source.playbackRate.value));
- const when=audio.ctx.currentTime+delay;
- const targetBeat=b.beats[0];
- const matched=a.bpm/b.bpm;
- // constrain extreme half/double-time errors; allow practical DJ tempo range
- if(matched<.75||matched>1.333){status(target,'BPM GAP TOO LARGE');return false;}
+ const a=getDeck(source),b=getDeck(target);
+ if(!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){status(target,'SYNC NEEDS BPM + BEAT GRID');return false;}
+ const sourceNow=currentTime(a),sourceNext=nearestBeat(a,sourceNow);
+ if(sourceNext===null)return false;
+ const sourceRate=a.source?.playbackRate?.value||a.rate||1;
+ const delay=Math.max(.04,(sourceNext-sourceNow)/sourceRate);
+ const when=audio.ctx.currentTime+delay,targetBeat=b.beats[0];
+ let matched=a.bpm/b.bpm;
+ const ratios=[matched,matched*2,matched/2].filter(v=>v>=.75&&v<=1.333);
+ if(!ratios.length){status(target,'BPM GAP TOO LARGE · MANUAL TEMPO');return false;}
+ matched=ratios.sort((x,y)=>Math.abs(1-x)-Math.abs(1-y))[0];
  const rate=matched*(b.tempoAdjust||1);
- b.syncTargetBpm=a.bpm;
+ b.syncTargetBpm=a.bpm;b.syncedSource=source;
  startDeck(target,when,targetBeat,rate);
  status(target,'SMART SYNC · '+a.bpm.toFixed(1)+' BPM');
  return true;
 }
 function moveCrossfader(next){
  const direction=next>lastCrossfader?1:next<lastCrossfader?-1:0;
- if(direction){const source=direction>0?'A':'B',target=direction>0?'B':'A',t=getDeck(target),s=getDeck(source);
-  if(t?.buffer&&!t.playing){if(s?.playing){if(!syncStart(source,target))startDeck(target);}else startDeck(target);}
+ if(direction){
+  const source=direction>0?'A':'B',target=direction>0?'B':'A',t=getDeck(target),s=getDeck(source);
+  if(t?.buffer&&s?.playing&&t.syncedSource!==source){
+   if(!syncStart(source,target))status(target,'PLAY MANUALLY · SYNC UNAVAILABLE');
+  }else if(t?.buffer&&!t.playing){startDeck(target);}
  }
  crossfader=next;lastCrossfader=next;applyMix();
 }
