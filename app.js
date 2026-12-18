@@ -1,4 +1,4 @@
-// VidDJ Pro v41 — mixer SYNC control and beat-quantized tempo matching
+// VidDJ Pro v42 — BPM fallback sync when beat grid is unavailable
 const audio={ctx:null,master:null,decks:{A:null,B:null}};
 let essentiaInstance=null,essentiaPromise=null;
 const channel={A:1,B:1};let crossfader=50,masterLevel=.8,lastCrossfader=50,raf=0;
@@ -100,25 +100,47 @@ function setEQ(d,band,value){const t=getDeck(d);if(!t)return;const db=(Number(va
 function pitchBend(d,dir){const t=getDeck(d);if(!t?.playing)return;const next=Math.max(.85,Math.min(1.15,t.source.playbackRate.value*(dir>0?1.015:1/1.015)));t.source.playbackRate.setTargetAtTime(next,audio.ctx.currentTime,.02);$('bend'+(dir>0?'Up':'Down')+d).classList.add('active');}
 function releaseBend(d){const t=getDeck(d);if(t?.playing)t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.08);['bendDown','bendUp'].forEach(x=>$(x+d).classList.remove('active'));}
 function setTempo(d,value){const t=getDeck(d);if(!t)return;const adjust=1+Number(value)/100;t.tempoAdjust=adjust;if(t.playing){t.rate=(t.syncRatio||1)*adjust;t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.06);} $('tempoValue'+d).textContent=(value>0?'+':'')+Number(value).toFixed(1)+'%';}
-function nearestBeat(t,now){const beats=t.beats;if(!beats?.length)return null;let lo=0,hi=beats.length;while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}if(lo<beats.length)return beats[lo];const interval=t.beatInterval||60/t.bpm;return beats[beats.length-1]+Math.ceil((now-beats[beats.length-1]+.015)/interval)*interval;}
+function nearestBeat(t,now){
+ const beats=t.beats||[],interval=t.beatInterval|| (t.bpm?60/t.bpm:null);
+ if(beats.length){
+  let lo=0,hi=beats.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}
+  if(lo<beats.length)return beats[lo];
+  if(interval)return beats[beats.length-1]+Math.ceil((now-beats[beats.length-1]+.015)/interval)*interval;
+ }
+ if(!interval||!Number.isFinite(interval)||interval<=0)return null;
+ const origin=Number.isFinite(t.beatOffset)?t.beatOffset:0;
+ return origin+(Math.floor((now-origin)/interval+.015/interval)+1)*interval;
+}
 function syncStart(source,target){
  const a=getDeck(source),b=getDeck(target);
- if(!audio.ctx||!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){
-  $('syncStatus').textContent='SYNC FAILED · LOAD + ANALYZE BOTH TRACKS, PLAY MASTER';
-  status(target,'SYNC NEEDS BPM + BEAT GRID');return false;
+ if(!audio.ctx||!a?.playing||!b?.buffer||!Number.isFinite(a.bpm)||!Number.isFinite(b.bpm)||a.bpm<=0||b.bpm<=0){
+  $('syncStatus').textContent='SYNC FAILED · LOAD BOTH TRACKS, WAIT FOR BPM, PLAY MASTER';
+  if(b)status(target,'SYNC NEEDS TWO BPM READINGS');return false;
  }
  const sourceNow=currentTime(a),sourceNext=nearestBeat(a,sourceNow);
- if(sourceNext===null){$('syncStatus').textContent='SYNC FAILED · SOURCE BEAT NOT FOUND';return false;}
- const sourceRate=a.source?.playbackRate?.value||a.rate||1,sourceBpm=a.bpm*sourceRate;
- const delay=Math.max(.04,(sourceNext-sourceNow)/sourceRate),when=audio.ctx.currentTime+delay,targetBeat=b.beats[0];
- const rawRatio=sourceBpm/b.bpm,ratios=[rawRatio,rawRatio*2,rawRatio/2].filter(v=>v>=.75&&v<=1.333);
- if(!ratios.length){$('syncStatus').textContent='SYNC FAILED · BPM DIFFERENCE TOO LARGE';status(target,'BPM GAP TOO LARGE · MANUAL TEMPO');return false;}
- const matched=ratios.sort((x,y)=>Math.abs(1-x)-Math.abs(1-y))[0],rate=matched*(b.tempoAdjust||1);
- if(rate<.75||rate>1.333){$('syncStatus').textContent='SYNC FAILED · TEMPO TRIM OUT OF RANGE';return false;}
+ if(sourceNext===null){$('syncStatus').textContent='SYNC FAILED · NO VALID SOURCE BEAT';return false;}
+ const sourceRate=a.source?.playbackRate?.value||a.rate||1;
+ const sourceBpm=a.bpm*sourceRate;
+ const delay=Math.max(.06,(sourceNext-sourceNow)/sourceRate);
+ const when=audio.ctx.currentTime+delay;
+ const targetBeat=Number.isFinite(b.beatOffset)?b.beatOffset:(b.beats?.[0]??0);
+ const rawRatio=sourceBpm/b.bpm;
+ const ratios=[rawRatio,rawRatio*2,rawRatio/2].filter(v=>v>=.75&&v<=1.333);
+ if(!ratios.length){$('syncStatus').textContent='SYNC FAILED · BPM GAP OVER RANGE';status(target,'BPM GAP TOO LARGE');return false;}
+ const matched=ratios.sort((x,y)=>Math.abs(1-x)-Math.abs(1-y))[0];
+ const rate=matched*(b.tempoAdjust||1);
+ if(!Number.isFinite(rate)||rate<.75||rate>1.333){$('syncStatus').textContent='SYNC FAILED · ADJUST TEMPO TRIM';return false;}
  b.syncTargetBpm=sourceBpm;b.syncRatio=matched;b.syncedSource=source;
- startDeck(target,when,targetBeat,rate);
- $('syncStatus').textContent='SYNC LOCKED · '+source+' → '+target+' · '+sourceBpm.toFixed(1)+' BPM';
- status(target,'SYNC LOCKED · '+sourceBpm.toFixed(1)+' BPM');return true;
+ try{
+  startDeck(target,when,Math.max(0,Math.min(b.duration-.01,targetBeat)),rate);
+  const mode=(a.beats?.length&&b.beats?.length)?'BEAT GRID':'BPM FALLBACK';
+  $('syncStatus').textContent='SYNC SCHEDULED · '+source+' → '+target+' · '+sourceBpm.toFixed(1)+' BPM · '+mode;
+  status(target,'SYNC '+mode+' · '+sourceBpm.toFixed(1)+' BPM');return true;
+ }catch(err){
+  console.error('SYNC ERROR',err);$('syncStatus').textContent='SYNC ERROR · '+(err.message||'AUDIO START FAILED');
+  status(target,'SYNC ERROR');return false;
+ }
 }
 function manualSync(){
  const a=getDeck('A'),b=getDeck('B');let source,target;
