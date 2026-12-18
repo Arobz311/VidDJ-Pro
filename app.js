@@ -21,7 +21,7 @@ function makeDeck(d){
  return {input,low,mid,high,gain,buffer:null,source:null,bpm:null,key:'—',scale:'',camelot:'—',beats:[],beatOffset:0,confidence:0,playing:false,startedAt:0,offset:0,rate:1,tempoAdjust:1,title:'',duration:0,wavePeaks:[]};
 }
 const getDeck=d=>audio.decks[d];
-function currentTime(t){if(!t)return 0;return t.playing&&audio.ctx?Math.min(t.duration,Math.max(0,t.offset+(audio.ctx.currentTime-t.startedAt)*t.rate)):Math.min(t.duration,Math.max(0,t.offset));}
+function currentTime(t){if(!t)return 0;const rate=t.source?.playbackRate?.value||t.rate||1;return t.playing&&audio.ctx?Math.min(t.duration,Math.max(0,t.offset+(audio.ctx.currentTime-t.startedAt)*rate)):Math.min(t.duration,Math.max(0,t.offset));}
 function stopSource(t){if(t.source){try{t.source.onended=null;t.source.stop()}catch(e){}try{t.source.disconnect()}catch(e){}t.source=null;}t.playing=false;}
 function setDeckGain(d){const t=getDeck(d);if(!t)return;const x=crossfader/100,pan=d==='A'?Math.cos(x*Math.PI/2):Math.sin(x*Math.PI/2);t.gain.gain.setTargetAtTime(channel[d]*pan,audio.ctx.currentTime,.015);$('volValue'+d).textContent=Math.round(channel[d]*100)+'%';$('meter'+d).style.width=Math.round(channel[d]*pan*masterLevel*100)+'%';}
 function applyMix(){if(!audio.ctx)return;audio.master.gain.setTargetAtTime(masterLevel,audio.ctx.currentTime,.015);['A','B'].forEach(setDeckGain);$('crossValue').textContent=crossfader===50?'CENTER':crossfader<50?'A '+(100-crossfader)+'%':'B '+crossfader+'%';$('masterValue').textContent=Math.round(masterLevel*100)+'%';const el=$('crossfader');el.style.setProperty('--active-start',Math.min(crossfader,50)+'%');el.style.setProperty('--active-end',Math.max(crossfader,50)+'%');}
@@ -38,18 +38,23 @@ function monoForAnalysis(buffer){
 }
 async function analyzeTrack(buffer,d){
  status(d,'ANALYZING BPM · KEY · BEATS');$('analysis'+d).textContent='ANALYZING…';
- const es=await ensureEssentia(),signal=monoForAnalysis(buffer),vec=es.arrayToVector(signal);
+ const es=await ensureEssentia();let analysisBuffer=buffer;if(buffer.sampleRate!==44100){const length=Math.ceil(buffer.duration*44100),offline=new OfflineAudioContext(1,length,44100),src=offline.createBufferSource();src.buffer=buffer;src.connect(offline.destination);src.start(0);analysisBuffer=await offline.startRendering();}const signal=analysisBuffer.getChannelData(0),vec=es.arrayToVector(signal);
  let rhythm=null,tonal=null;
  try{
   rhythm=es.RhythmExtractor2013(vec,208,'multifeature',40);
   tonal=es.TonalExtractor(vec,4096,2048,440);
-  const bpm=Number(rhythm.bpm)||null;
   let ticks=[];try{ticks=Array.from(es.vectorToArray(rhythm.ticks)||[]).filter(Number.isFinite);}catch(e){}
+  ticks=ticks.filter((v,i)=>v>=0&&(i===0||v>ticks[i-1]));
+  const intervals=ticks.slice(1).map((v,i)=>v-ticks[i]).filter(v=>v>.25&&v<1.5).sort((a,b)=>a-b);
+  const median=intervals.length?intervals[Math.floor(intervals.length/2)]:null;
+  let bpm=median?60/median:(Number(rhythm.bpm)||null);
+  const estimated=Number(rhythm.bpm)||bpm;
+  if(bpm&&estimated){const options=[bpm,bpm/2,bpm*2].filter(v=>v>=60&&v<=200);bpm=options.sort((a,b)=>Math.abs(a-estimated)-Math.abs(b-estimated))[0]||bpm;}
   const key=String(tonal.key_key||'—'),scale=String(tonal.key_scale||'');
   const confidence=Number(rhythm.confidence)||0;
   // RhythmExtractor can choose half/double-time. Keep its result but expose confidence for manual correction.
-  const usableTicks=ticks.filter((v,i)=>v>=0&&(i===0||v>ticks[i-1]));
-  const t=getDeck(d);t.bpm=bpm;t.key=key;t.scale=scale;t.camelot=toCamelot(key,scale);t.beats=usableTicks;t.beatOffset=usableTicks[0]??0;t.confidence=confidence;
+  const usableTicks=ticks;
+  const t=getDeck(d);t.bpm=bpm;t.key=key;t.scale=scale;t.camelot=toCamelot(key,scale);t.beats=usableTicks;t.beatOffset=usableTicks[0]??0;t.confidence=confidence;t.beatInterval=median|| (bpm?60/bpm:null);
   $('analysis'+d).textContent=(bpm?bpm.toFixed(1)+' BPM':'BPM —')+' · '+(key!=='—'?key+' '+scale:'KEY —')+' · '+t.camelot;
   $('bpm'+d).textContent=bpm?bpm.toFixed(1):'—';$('key'+d).textContent=key!=='—'?key+' '+scale:'—';$('camelot'+d).textContent=t.camelot;
   $('confidence'+d).textContent=confidence?('Beat confidence '+confidence.toFixed(2)):'Beat confidence —';
@@ -95,7 +100,7 @@ function setEQ(d,band,value){const t=getDeck(d);if(!t)return;const db=(Number(va
 function pitchBend(d,dir){const t=getDeck(d);if(!t?.playing)return;const next=Math.max(.85,Math.min(1.15,t.source.playbackRate.value*(dir>0?1.015:1/1.015)));t.source.playbackRate.setTargetAtTime(next,audio.ctx.currentTime,.02);$('bend'+(dir>0?'Up':'Down')+d).classList.add('active');}
 function releaseBend(d){const t=getDeck(d);if(t?.playing)t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.08);['bendDown','bendUp'].forEach(x=>$(x+d).classList.remove('active'));}
 function setTempo(d,value){const t=getDeck(d);if(!t)return;const adjust=1+Number(value)/100;t.tempoAdjust=adjust;if(t.playing){t.rate=(t.bpm&&t.syncTargetBpm?t.syncTargetBpm/t.bpm:1)*adjust;t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.06);} $('tempoValue'+d).textContent=(value>0?'+':'')+Number(value).toFixed(1)+'%';}
-function nearestBeat(t,now){const beats=t.beats;if(!beats?.length||!t.bpm)return null;const beatSec=60/t.bpm;const index=Math.max(0,Math.ceil((now-(beats[0]||0))/beatSec));return (beats[0]||0)+index*beatSec;}
+function nearestBeat(t,now){const beats=t.beats;if(!beats?.length)return null;let lo=0,hi=beats.length;while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}return beats[Math.min(lo,beats.length-1)]??null;}
 function syncStart(source,target){
  const a=getDeck(source),b=getDeck(target);if(!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){status(target,'SYNC NEEDS BPM + BEAT GRID');return false;}
  const sourceNow=currentTime(a),sourceNext=nearestBeat(a,sourceNow);if(sourceNext===null)return false;
@@ -120,13 +125,23 @@ function moveCrossfader(next){
  crossfader=next;lastCrossfader=next;applyMix();
 }
 function drawWaveform(d){
- const t=getDeck(d);if(!t?.wavePeaks)return;const canvas=$('wave'+d),ctx=canvas.getContext('2d'),w=canvas.width=canvas.clientWidth*devicePixelRatio,h=canvas.height=canvas.clientHeight*devicePixelRatio;
- ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a1019';ctx.fillRect(0,0,w,h);
- const mid=h/2,peaks=t.wavePeaks,step=w/peaks.length;
- ctx.fillStyle=d==='A'?'#ff9a3d':'#49b9df';
- for(let i=0;i<peaks.length;i++){const amp=Math.max(1,peaks[i]*mid*.92),x=i*step;ctx.fillRect(x,mid-amp,Math.max(1,step*.8),amp*2);}
- if(t.beats?.length&&t.duration){ctx.strokeStyle='rgba(255,255,255,.23)';ctx.lineWidth=devicePixelRatio;for(let i=0;i<t.beats.length;i++){const x=t.beats[i]/t.duration*w;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}}
- const now=currentTime(t),x=now/Math.max(1,t.duration)*w;ctx.strokeStyle='#fff';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();
+ const t=getDeck(d);if(!t?.wavePeaks)return;const canvas=$('wave'+d),ctx=canvas.getContext('2d'),w=Math.max(1,Math.floor(canvas.clientWidth*devicePixelRatio)),h=Math.max(1,Math.floor(canvas.clientHeight*devicePixelRatio));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#080d15';ctx.fillRect(0,0,w,h);
+ const now=currentTime(t),windowSec=Math.min(14,t.duration||14),start=Math.max(0,Math.min(Math.max(0,t.duration-windowSec),now-windowSec*.28)),end=start+windowSec;
+ const peaks=t.wavePeaks,mid=h/2,base=d==='A'?'#ff9a3d':'#45bde8',accent=d==='A'?'#ffd09a':'#a2e8ff';
+ const from=Math.max(0,Math.floor(start/Math.max(.001,t.duration)*peaks.length)),to=Math.min(peaks.length,Math.ceil(end/Math.max(.001,t.duration)*peaks.length)),count=Math.max(1,to-from);
+ const beatTimes=t.beats||[];let beatIndex=0;
+ while(beatIndex<beatTimes.length&&beatTimes[beatIndex]<start)beatIndex++;
+ for(let i=from;i<to;i++){
+  const time=i/peaks.length*t.duration,amp=Math.max(1,peaks[i]*mid*.92),x=(time-start)/windowSec*w;
+  const nearest=beatIndex<beatTimes.length?Math.abs(beatTimes[beatIndex]-time):99;
+  ctx.fillStyle=nearest<.055?accent:base;
+  ctx.fillRect(x,mid-amp,Math.max(1,w/count*.88),amp*2);
+ }
+ ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=devicePixelRatio;ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(w,mid);ctx.stroke();
+ for(let i=0;i<beatTimes.length;i++){const beat=beatTimes[i];if(beat<start||beat>end)continue;const x=(beat-start)/windowSec*w;ctx.strokeStyle=(i%4===0)?'rgba(255,255,255,.68)':'rgba(255,255,255,.24)';ctx.lineWidth=(i%4===0?1.5:1)*devicePixelRatio;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+ if(now>=start&&now<=end){const x=(now-start)/windowSec*w;ctx.strokeStyle='#ffffff';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
 }
 function drawAll(){['A','B'].forEach(d=>{updateTime(d);drawWaveform(d);});raf=requestAnimationFrame(drawAll);}
 ['A','B'].forEach(d=>{
