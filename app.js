@@ -168,6 +168,7 @@ function drawAll(){['A','B'].forEach(d=>{updateTime(d);drawWaveform(d);});raf=re
  $('tempo'+d).addEventListener('input',e=>setTempo(d,e.target.value));
 });
 $('crossfader').addEventListener('input',e=>moveCrossfader(Number(e.target.value)));
+$('syncButton').addEventListener('click',manualSync);
 $('master').addEventListener('input',e=>{masterLevel=Number(e.target.value)/100;if(audio.ctx)applyMix();$('masterValue').textContent=e.target.value+'%';});
 $('searchForm').addEventListener('submit',e=>{e.preventDefault();const q=$('searchQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener');});
 $('crossfader').value=50;$('master').value=80;$('masterValue').textContent='80%';$('crossValue').textContent='CENTER';
