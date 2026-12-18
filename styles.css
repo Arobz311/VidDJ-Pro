@@ -47,3 +47,5 @@ main{padding:clamp(8px,1.5vw,18px);gap:clamp(8px,1.2vw,14px)}
 .wave-lane:first-of-type label{color:#ffad62}
 .wave-lane:nth-of-type(2) label{color:#67d4f4}
 .waveform-heading span{color:#ffb36f}
+
+/* v40 */
