@@ -75,7 +75,7 @@ async function loadFile(d,file){
   ensureAudio();status(d,'LOADING');$('title'+d).textContent='Decoding audio…';
   const bytes=await file.arrayBuffer(),buffer=await audio.ctx.decodeAudioData(bytes);
   if(!audio.decks[d])audio.decks[d]=makeDeck(d);
-  const t=getDeck(d);stopSource(t);t.buffer=buffer;t.offset=0;t.duration=buffer.duration;t.rate=1;t.tempoAdjust=1;t.title=file.name;t.wavePeaks=makeWavePeaks(buffer);
+  const t=getDeck(d);stopSource(t);t.buffer=buffer;t.offset=0;t.duration=buffer.duration;t.rate=1;t.tempoAdjust=1;t.syncedSource=null;t.title=file.name;t.wavePeaks=makeWavePeaks(buffer);
   $('title'+d).textContent=file.name;$('empty'+d).classList.add('hidden');
   ['play','pause','stop','bendDown','bendUp','tempo'].forEach(x=>$(x+d).disabled=false);
   drawWaveform(d);updateTime(d);
@@ -93,7 +93,7 @@ function startDeck(d,when=audio.ctx.currentTime+.03,offset=null,rate=null){
  src.onended=()=>{if(t.source===src){t.playing=false;t.offset=t.duration;t.source=null;status(d,'ENDED');}};
  src.start(when,startOffset);status(d,'PLAYING');
 }
-function play(d){const t=getDeck(d);if(!t?.buffer)return;ensureAudio();startDeck(d);}
+function play(d){const t=getDeck(d);if(!t?.buffer)return;ensureAudio();t.syncedSource=null;startDeck(d);}
 function pause(d){const t=getDeck(d);if(!t?.playing)return;t.offset=currentTime(t);stopSource(t);status(d,'PAUSED');}
 function stop(d){const t=getDeck(d);if(!t)return;stopSource(t);t.offset=0;status(d,'READY');updateTime(d);}
 function setEQ(d,band,value){const t=getDeck(d);if(!t)return;const db=(Number(value)-50)*.24;const node=band==='low'?t.low:band==='mid'?t.mid:t.high;node.gain.setTargetAtTime(db,audio.ctx.currentTime,.012);$(band+d+'Value').textContent=(db>0?'+':'')+db.toFixed(1)+' dB';}
