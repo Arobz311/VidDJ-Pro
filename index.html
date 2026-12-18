@@ -2,39 +2,48 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
-<meta name="description" content="VidDJ Pro — dual local audio decks and Web Audio DJ mixer.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=30"><title>VidDJ Pro</title>
+<meta name="description" content="VidDJ Pro — dual local audio decks with automatic BPM, key, beatgrid and waveform analysis.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=31"><title>VidDJ Pro</title>
 </head>
 <body class="portrait-app">
-<header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>LOCAL AUDIO DJ CONSOLE</small></div><div class="status"><i></i> WEB AUDIO · LOCAL FILES</div></header>
+<header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>SMART AUDIO DJ CONSOLE</small></div><div class="status"><i></i> AUTO ANALYSIS · LOCAL FILES</div></header>
 <main>
 <section class="decks">
 <article class="deck" data-deck="A">
 <div class="deck-head"><h2>DECK A</h2><span class="deck-state" id="stateA">EMPTY</span></div>
-<form class="load-form file-load" onsubmit="return false"><label class="file-pick" for="fileA">CHOOSE AUDIO</label><input id="fileA" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aiff" aria-label="Choose audio for Deck A"></form>
+<form class="load-form file-load" onsubmit="return false"><label class="file-pick" for="fileA">CHOOSE AUDIO A</label><input id="fileA" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aiff" aria-label="Choose audio for Deck A"></form>
 <div class="video-row"><div class="player-wrap"><div class="empty" id="emptyA">LOAD AUDIO A</div><div class="audio-art">VID<span>DJ</span></div></div></div>
 <div class="track-meta"><div class="track-title" id="titleA">No audio loaded</div><div class="track-time"><span>ELAPSED <b id="elapsedA">00:00</b></span><span>REMAINING <b id="remainingA">--:--</b></span></div></div>
+<div class="analysis-meta"><span>BPM <b id="bpmA">—</b></span><span>KEY <b id="keyA">—</b></span><span>CAMELOT <b id="camelotA">—</b></span></div>
+<div class="analysis-status" id="analysisA">WAITING FOR TRACK</div><div class="confidence" id="confidenceA">Beat confidence —</div>
 <div class="deck-controls"><button class="control primary" id="playA" disabled>PLAY</button><button class="control" id="pauseA" disabled>PAUSE</button><button class="control" id="stopA" disabled>STOP</button></div>
 <div class="pitch-bend-row"><span>PITCH BEND</span><button type="button" class="pitch-bend" id="bendDownA" disabled>− SLOW</button><button type="button" class="pitch-bend" id="bendUpA" disabled>+ FAST</button></div>
+<div class="tempo-row"><label for="tempoA">TEMPO TRIM</label><input id="tempoA" type="range" min="-8" max="8" step=".1" value="0" disabled><output id="tempoValueA">0.0%</output></div>
 </article><article class="deck" data-deck="B">
 <div class="deck-head"><h2>DECK B</h2><span class="deck-state" id="stateB">EMPTY</span></div>
-<form class="load-form file-load" onsubmit="return false"><label class="file-pick" for="fileB">CHOOSE AUDIO</label><input id="fileB" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aiff" aria-label="Choose audio for Deck B"></form>
+<form class="load-form file-load" onsubmit="return false"><label class="file-pick" for="fileB">CHOOSE AUDIO B</label><input id="fileB" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aiff" aria-label="Choose audio for Deck B"></form>
 <div class="video-row"><div class="player-wrap"><div class="empty" id="emptyB">LOAD AUDIO B</div><div class="audio-art">VID<span>DJ</span></div></div></div>
 <div class="track-meta"><div class="track-title" id="titleB">No audio loaded</div><div class="track-time"><span>ELAPSED <b id="elapsedB">00:00</b></span><span>REMAINING <b id="remainingB">--:--</b></span></div></div>
+<div class="analysis-meta"><span>BPM <b id="bpmB">—</b></span><span>KEY <b id="keyB">—</b></span><span>CAMELOT <b id="camelotB">—</b></span></div>
+<div class="analysis-status" id="analysisB">WAITING FOR TRACK</div><div class="confidence" id="confidenceB">Beat confidence —</div>
 <div class="deck-controls"><button class="control primary" id="playB" disabled>PLAY</button><button class="control" id="pauseB" disabled>PAUSE</button><button class="control" id="stopB" disabled>STOP</button></div>
 <div class="pitch-bend-row"><span>PITCH BEND</span><button type="button" class="pitch-bend" id="bendDownB" disabled>− SLOW</button><button type="button" class="pitch-bend" id="bendUpB" disabled>+ FAST</button></div>
+<div class="tempo-row"><label for="tempoB">TEMPO TRIM</label><input id="tempoB" type="range" min="-8" max="8" step=".1" value="0" disabled><output id="tempoValueB">0.0%</output></div>
 </article>
 </section>
+<section class="waveform-panel"><div class="waveform-heading"><b>DUAL BEAT WAVEFORMS</b><span>BEAT GRID · LIVE PLAYHEAD</span></div>
+<div class="wave-lane"><label>DECK A</label><canvas id="waveA" aria-label="Deck A waveform and beat grid"></canvas></div>
+<div class="wave-lane"><label>DECK B</label><canvas id="waveB" aria-label="Deck B waveform and beat grid"></canvas></div>
+<div class="wave-legend"><span><i class="legend-a"></i> Deck A</span><span><i class="legend-b"></i> Deck B</span><span><i class="legend-beat"></i> Beat marker</span><span><i class="legend-play"></i> Playhead</span></div>
+</section>
 <section class="mixer-panel">
-<div class="mixer-title"><div><span class="eyebrow">LIVE CONTROL</span><h2>2-CHANNEL MIXER</h2></div><span class="mixer-tag">ACTIVE WEB AUDIO EQ</span></div>
+<div class="mixer-title"><div><span class="eyebrow">LIVE CONTROL</span><h2>2-CHANNEL MIXER</h2></div><span class="mixer-tag">ACTIVE 3-BAND EQ</span></div>
 <div class="channel-grid">
-<section class="channel" aria-label="Channel A mixer">
-<div class="channel-heading"><b>CH A</b><span id="volValueA">100%</span></div>
+<section class="channel" aria-label="Channel A mixer"><div class="channel-heading"><b>CH A</b><span id="volValueA">100%</span></div>
 <div class="strip-controls"><div class="slider-unit volume-unit"><label for="channelA">VOLUME</label><input class="mixer-slider vertical-slider" id="channelA" type="range" min="0" max="100" value="100"></div>
 <div class="eq-unit"><div class="eq-title">3-BAND EQ · ±12 dB</div><div class="eq-sliders">
 <div class="slider-unit"><label for="lowA">LOW</label><input class="mixer-slider vertical-slider eq-slider" id="lowA" type="range" min="0" max="100" value="50"><output id="lowAValue">0.0 dB</output></div><div class="slider-unit"><label for="midA">MID</label><input class="mixer-slider vertical-slider eq-slider" id="midA" type="range" min="0" max="100" value="50"><output id="midAValue">0.0 dB</output></div><div class="slider-unit"><label for="highA">HIGH</label><input class="mixer-slider vertical-slider eq-slider" id="highA" type="range" min="0" max="100" value="50"><output id="highAValue">0.0 dB</output></div>
-</div></div></div><div class="level-track"><span id="meterA"></span></div></section><section class="channel" aria-label="Channel B mixer">
-<div class="channel-heading"><b>CH B</b><span id="volValueB">100%</span></div>
+</div></div></div><div class="level-track"><span id="meterA"></span></div></section><section class="channel" aria-label="Channel B mixer"><div class="channel-heading"><b>CH B</b><span id="volValueB">100%</span></div>
 <div class="strip-controls"><div class="slider-unit volume-unit"><label for="channelB">VOLUME</label><input class="mixer-slider vertical-slider" id="channelB" type="range" min="0" max="100" value="100"></div>
 <div class="eq-unit"><div class="eq-title">3-BAND EQ · ±12 dB</div><div class="eq-sliders">
 <div class="slider-unit"><label for="lowB">LOW</label><input class="mixer-slider vertical-slider eq-slider" id="lowB" type="range" min="0" max="100" value="50"><output id="lowBValue">0.0 dB</output></div><div class="slider-unit"><label for="midB">MID</label><input class="mixer-slider vertical-slider eq-slider" id="midB" type="range" min="0" max="100" value="50"><output id="midBValue">0.0 dB</output></div><div class="slider-unit"><label for="highB">HIGH</label><input class="mixer-slider vertical-slider eq-slider" id="highB" type="range" min="0" max="100" value="50"><output id="highBValue">0.0 dB</output></div>
@@ -42,10 +51,13 @@
 </div>
 <div class="cross-section"><div class="cross-head"><label for="crossfader">SMART CROSSFADER</label><strong id="crossValue">CENTER</strong></div><div class="cross-label"><span>DECK A</span><span>DECK B</span></div><input class="mixer-slider cross-slider" id="crossfader" type="range" min="0" max="100" value="50">
 <div class="master-row"><label for="master">MASTER VOLUME</label><strong id="masterValue">80%</strong></div><input class="mixer-slider master-slider" id="master" type="range" min="0" max="100" value="80">
-<p class="mixer-note">Smart Fader menganalisis beat saat file dimuat, mencocokkan tempo deck tujuan, lalu memulai pada beat berikutnya ketika crossfader digerakkan ke deck tersebut. Tempo matching versi awal ini mengubah pitch; pitch-preserving time-stretch belum dipasang.</p></div>
+<p class="mixer-note">Smart Fader: analisis BPM dan beat grid kedua lagu, samakan tempo, lalu mulai deck tujuan pada ketukan berikutnya. Tempo matching saat ini mengubah pitch; pitch-preserving time-stretch akan menjadi tahap lanjutan.</p></div>
 </section>
 <section class="search-card"><label for="searchQuery">TRACK SEARCH</label><form id="searchForm"><input id="searchQuery" placeholder="Cari referensi track di YouTube" aria-label="Search YouTube"><button type="submit">SEARCH ↗</button></form></section>
 </main>
-<footer>VIDDJ PRO · LOCAL FILE MODE · AUDIO STAYS IN YOUR BROWSER</footer>
-<script src="./app.js?v=37"></script><script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
+<footer>VIDDJ PRO · LOCAL FILE MODE · ANALYSIS RUNS IN YOUR BROWSER</footer>
+<script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia-wasm.web.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia.js-core.js"></script>
+<script src="./app.js?v=38"></script>
+<script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
 </body></html>
