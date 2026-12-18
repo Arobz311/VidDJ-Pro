@@ -1,4 +1,4 @@
-// VidDJ Pro v38 — Essentia auto analysis, dual beat waveforms, beat-aligned Smart Fader
+// VidDJ Pro v41 — mixer SYNC control and beat-quantized tempo matching
 const audio={ctx:null,master:null,decks:{A:null,B:null}};
 let essentiaInstance=null,essentiaPromise=null;
 const channel={A:1,B:1};let crossfader=50,masterLevel=.8,lastCrossfader=50,raf=0;
@@ -75,7 +75,7 @@ async function loadFile(d,file){
   ensureAudio();status(d,'LOADING');$('title'+d).textContent='Decoding audio…';
   const bytes=await file.arrayBuffer(),buffer=await audio.ctx.decodeAudioData(bytes);
   if(!audio.decks[d])audio.decks[d]=makeDeck(d);
-  const t=getDeck(d);stopSource(t);t.buffer=buffer;t.offset=0;t.duration=buffer.duration;t.rate=1;t.tempoAdjust=1;t.syncedSource=null;t.title=file.name;t.wavePeaks=makeWavePeaks(buffer);
+  const t=getDeck(d);stopSource(t);t.buffer=buffer;t.offset=0;t.duration=buffer.duration;t.rate=1;t.tempoAdjust=1;t.syncRatio=1;t.syncTargetBpm=null;t.syncedSource=null;t.title=file.name;t.wavePeaks=makeWavePeaks(buffer);
   $('title'+d).textContent=file.name;$('empty'+d).classList.add('hidden');
   ['play','pause','stop','bendDown','bendUp','tempo'].forEach(x=>$(x+d).disabled=false);
   drawWaveform(d);updateTime(d);
@@ -93,31 +93,41 @@ function startDeck(d,when=audio.ctx.currentTime+.03,offset=null,rate=null){
  src.onended=()=>{if(t.source===src){t.playing=false;t.offset=t.duration;t.source=null;status(d,'ENDED');}};
  src.start(when,startOffset);status(d,'PLAYING');
 }
-function play(d){const t=getDeck(d);if(!t?.buffer)return;ensureAudio();t.syncedSource=null;startDeck(d);}
+function play(d){const t=getDeck(d);if(!t?.buffer)return;ensureAudio();t.syncedSource=null;t.syncRatio=1;t.syncTargetBpm=null;startDeck(d);}
 function pause(d){const t=getDeck(d);if(!t?.playing)return;t.offset=currentTime(t);stopSource(t);status(d,'PAUSED');}
 function stop(d){const t=getDeck(d);if(!t)return;stopSource(t);t.offset=0;status(d,'READY');updateTime(d);}
 function setEQ(d,band,value){const t=getDeck(d);if(!t)return;const db=(Number(value)-50)*.24;const node=band==='low'?t.low:band==='mid'?t.mid:t.high;node.gain.setTargetAtTime(db,audio.ctx.currentTime,.012);$(band+d+'Value').textContent=(db>0?'+':'')+db.toFixed(1)+' dB';}
 function pitchBend(d,dir){const t=getDeck(d);if(!t?.playing)return;const next=Math.max(.85,Math.min(1.15,t.source.playbackRate.value*(dir>0?1.015:1/1.015)));t.source.playbackRate.setTargetAtTime(next,audio.ctx.currentTime,.02);$('bend'+(dir>0?'Up':'Down')+d).classList.add('active');}
 function releaseBend(d){const t=getDeck(d);if(t?.playing)t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.08);['bendDown','bendUp'].forEach(x=>$(x+d).classList.remove('active'));}
-function setTempo(d,value){const t=getDeck(d);if(!t)return;const adjust=1+Number(value)/100;t.tempoAdjust=adjust;if(t.playing){t.rate=(t.bpm&&t.syncTargetBpm?t.syncTargetBpm/t.bpm:1)*adjust;t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.06);} $('tempoValue'+d).textContent=(value>0?'+':'')+Number(value).toFixed(1)+'%';}
+function setTempo(d,value){const t=getDeck(d);if(!t)return;const adjust=1+Number(value)/100;t.tempoAdjust=adjust;if(t.playing){t.rate=(t.syncRatio||1)*adjust;t.source.playbackRate.setTargetAtTime(t.rate,audio.ctx.currentTime,.06);} $('tempoValue'+d).textContent=(value>0?'+':'')+Number(value).toFixed(1)+'%';}
 function nearestBeat(t,now){const beats=t.beats;if(!beats?.length)return null;let lo=0,hi=beats.length;while(lo<hi){const mid=(lo+hi)>>1;if(beats[mid]<=now+.015)lo=mid+1;else hi=mid;}if(lo<beats.length)return beats[lo];const interval=t.beatInterval||60/t.bpm;return beats[beats.length-1]+Math.ceil((now-beats[beats.length-1]+.015)/interval)*interval;}
 function syncStart(source,target){
  const a=getDeck(source),b=getDeck(target);
- if(!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){status(target,'SYNC NEEDS BPM + BEAT GRID');return false;}
+ if(!audio.ctx||!a?.playing||!b?.buffer||!a.bpm||!b.bpm||!a.beats.length||!b.beats.length){
+  $('syncStatus').textContent='SYNC FAILED · LOAD + ANALYZE BOTH TRACKS, PLAY MASTER';
+  status(target,'SYNC NEEDS BPM + BEAT GRID');return false;
+ }
  const sourceNow=currentTime(a),sourceNext=nearestBeat(a,sourceNow);
- if(sourceNext===null)return false;
- const sourceRate=a.source?.playbackRate?.value||a.rate||1;
- const delay=Math.max(.04,(sourceNext-sourceNow)/sourceRate);
- const when=audio.ctx.currentTime+delay,targetBeat=b.beats[0];
- let matched=a.bpm/b.bpm;
- const ratios=[matched,matched*2,matched/2].filter(v=>v>=.75&&v<=1.333);
- if(!ratios.length){status(target,'BPM GAP TOO LARGE · MANUAL TEMPO');return false;}
- matched=ratios.sort((x,y)=>Math.abs(1-x)-Math.abs(1-y))[0];
- const rate=matched*(b.tempoAdjust||1);
- b.syncTargetBpm=a.bpm;b.syncedSource=source;
+ if(sourceNext===null){$('syncStatus').textContent='SYNC FAILED · SOURCE BEAT NOT FOUND';return false;}
+ const sourceRate=a.source?.playbackRate?.value||a.rate||1,sourceBpm=a.bpm*sourceRate;
+ const delay=Math.max(.04,(sourceNext-sourceNow)/sourceRate),when=audio.ctx.currentTime+delay,targetBeat=b.beats[0];
+ const rawRatio=sourceBpm/b.bpm,ratios=[rawRatio,rawRatio*2,rawRatio/2].filter(v=>v>=.75&&v<=1.333);
+ if(!ratios.length){$('syncStatus').textContent='SYNC FAILED · BPM DIFFERENCE TOO LARGE';status(target,'BPM GAP TOO LARGE · MANUAL TEMPO');return false;}
+ const matched=ratios.sort((x,y)=>Math.abs(1-x)-Math.abs(1-y))[0],rate=matched*(b.tempoAdjust||1);
+ if(rate<.75||rate>1.333){$('syncStatus').textContent='SYNC FAILED · TEMPO TRIM OUT OF RANGE';return false;}
+ b.syncTargetBpm=sourceBpm;b.syncRatio=matched;b.syncedSource=source;
  startDeck(target,when,targetBeat,rate);
- status(target,'SMART SYNC · '+a.bpm.toFixed(1)+' BPM');
- return true;
+ $('syncStatus').textContent='SYNC LOCKED · '+source+' → '+target+' · '+sourceBpm.toFixed(1)+' BPM';
+ status(target,'SYNC LOCKED · '+sourceBpm.toFixed(1)+' BPM');return true;
+}
+function manualSync(){
+ const a=getDeck('A'),b=getDeck('B');let source,target;
+ if(a?.playing&&b?.playing){source=crossfader>50?'B':'A';target=source==='A'?'B':'A';}
+ else if(a?.playing){source='A';target='B';}
+ else if(b?.playing){source='B';target='A';}
+ else{$('syncStatus').textContent='SYNC READY · PLAY DECK A OR B FIRST';return;}
+ if(!getDeck(target)?.buffer){$('syncStatus').textContent='SYNC FAILED · LOAD AUDIO ON DECK '+target;return;}
+ syncStart(source,target);
 }
 function moveCrossfader(next){
  const direction=next>lastCrossfader?1:next<lastCrossfader?-1:0;
