@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
 <meta name="description" content="VidDJ Pro — dual local audio decks with automatic BPM, key, beatgrid and waveform analysis.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=31"><title>VidDJ Pro</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=32"><title>VidDJ Pro</title>
 </head>
 <body class="portrait-app">
 <header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>SMART AUDIO DJ CONSOLE</small></div><div class="status"><i></i> AUTO ANALYSIS · LOCAL FILES</div></header>
@@ -31,7 +31,7 @@
 <div class="tempo-row"><label for="tempoB">TEMPO TRIM</label><input id="tempoB" type="range" min="-8" max="8" step=".1" value="0" disabled><output id="tempoValueB">0.0%</output></div>
 </article>
 </section>
-<section class="waveform-panel"><div class="waveform-heading"><b>DUAL BEAT WAVEFORMS</b><span>BEAT GRID · LIVE PLAYHEAD</span></div>
+<section class="waveform-panel"><div class="waveform-heading"><b>DUAL BEAT WAVEFORMS</b><span>SCROLLING WAVEFORM · BEAT GRID</span></div>
 <div class="wave-lane"><label>DECK A</label><canvas id="waveA" aria-label="Deck A waveform and beat grid"></canvas></div>
 <div class="wave-lane"><label>DECK B</label><canvas id="waveB" aria-label="Deck B waveform and beat grid"></canvas></div>
 <div class="wave-legend"><span><i class="legend-a"></i> Deck A</span><span><i class="legend-b"></i> Deck B</span><span><i class="legend-beat"></i> Beat marker</span><span><i class="legend-play"></i> Playhead</span></div>
@@ -58,6 +58,6 @@
 <footer>VIDDJ PRO · LOCAL FILE MODE · ANALYSIS RUNS IN YOUR BROWSER</footer>
 <script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia-wasm.web.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia.js-core.js"></script>
-<script src="./app.js?v=38"></script>
+<script src="./app.js?v=39"></script>
 <script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
 </body></html>
