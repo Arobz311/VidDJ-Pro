@@ -49,3 +49,6 @@ main{padding:clamp(8px,1.5vw,18px);gap:clamp(8px,1.2vw,14px)}
 .waveform-heading span{color:#ffb36f}
 
 /* v40 */
+
+/* v41 mixer SYNC control */
+.sync-row{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:9px 8px;background:#0b1018;border:1px solid #303b4d;border-radius:8px}.sync-row span{flex:1;min-width:0;color:#aeb8c8;font-size:8px;font-weight:800;letter-spacing:.3px;line-height:1.4}.sync-button{min-width:96px;min-height:34px;background:var(--orange);color:#17100a;border:1px solid #ffb36f;font-size:9px;letter-spacing:1px}.sync-button:active{transform:translateY(1px);filter:brightness(1.12)}
