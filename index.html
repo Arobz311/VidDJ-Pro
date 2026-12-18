@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#080a0f">
 <meta name="description" content="VidDJ Pro — dual local audio decks with automatic BPM, key, beatgrid and waveform analysis.">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=33"><title>VidDJ Pro</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=41"><title>VidDJ Pro</title>
 </head>
 <body class="portrait-app">
 <header class="topbar"><div class="brand"><span>VID</span><b>DJ PRO</b><small>SMART AUDIO DJ CONSOLE</small></div><div class="status"><i></i> AUTO ANALYSIS · LOCAL FILES</div></header>
@@ -49,6 +49,7 @@
 <div class="slider-unit"><label for="lowB">LOW</label><input class="mixer-slider vertical-slider eq-slider" id="lowB" type="range" min="0" max="100" value="50"><output id="lowBValue">0.0 dB</output></div><div class="slider-unit"><label for="midB">MID</label><input class="mixer-slider vertical-slider eq-slider" id="midB" type="range" min="0" max="100" value="50"><output id="midBValue">0.0 dB</output></div><div class="slider-unit"><label for="highB">HIGH</label><input class="mixer-slider vertical-slider eq-slider" id="highB" type="range" min="0" max="100" value="50"><output id="highBValue">0.0 dB</output></div>
 </div></div></div><div class="level-track"><span id="meterB"></span></div></section>
 </div>
+<div class="sync-row"><span id="syncStatus" aria-live="polite">SYNC READY · PLAY DECK A OR B FIRST</span><button type="button" class="sync-button" id="syncButton">SYNC DECK</button></div>
 <div class="cross-section"><div class="cross-head"><label for="crossfader">SMART CROSSFADER</label><strong id="crossValue">CENTER</strong></div><div class="cross-label"><span>DECK A</span><span>DECK B</span></div><input class="mixer-slider cross-slider" id="crossfader" type="range" min="0" max="100" value="50">
 <div class="master-row"><label for="master">MASTER VOLUME</label><strong id="masterValue">80%</strong></div><input class="mixer-slider master-slider" id="master" type="range" min="0" max="100" value="80">
 <p class="mixer-note">Smart Fader: analisis BPM dan beat grid kedua lagu, samakan tempo, lalu mulai deck tujuan pada ketukan berikutnya. Tempo matching saat ini mengubah pitch; pitch-preserving time-stretch akan menjadi tahap lanjutan.</p></div>
@@ -58,6 +59,6 @@
 <footer>VIDDJ PRO · LOCAL FILE MODE · ANALYSIS RUNS IN YOUR BROWSER</footer>
 <script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia-wasm.web.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/essentia.js@0.1.1/dist/essentia.js-core.js"></script>
-<script src="./app.js?v=40"></script>
+<script src="./app.js?v=41"></script>
 <script>if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));</script>
 </body></html>
